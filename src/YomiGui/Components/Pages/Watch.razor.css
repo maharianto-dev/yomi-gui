@@ -1,0 +1,82 @@
+.stage {
+    position: relative;
+    width: 100%;
+    max-width: calc((100vh - 270px) * 16 / 9);
+    min-width: min(100%, 520px);
+    align-self: center;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border: 1px solid var(--accent-glow);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+.stage video,
+.stage iframe {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border: none;
+}
+
+.servers {
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.hint {
+    font-size: 0.8rem;
+    opacity: 0.75;
+}
+
+/* Subtitles use an ordinary typeface with an outline, not the app's condensed one. */
+.stage video::cue {
+    font-family: Roboto, Arial, Helvetica, sans-serif;
+    color: #fff;
+    background: transparent;
+    text-shadow:
+        -2px -2px 0 #000, 0 -2px 0 #000, 2px -2px 0 #000,
+        -2px 0 0 #000, 2px 0 0 #000,
+        -2px 2px 0 #000, 0 2px 0 #000, 2px 2px 0 #000;
+}
+
+.stage-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 1rem;
+    text-align: center;
+}
+
+.stage-error {
+    margin: 0;
+    max-width: 520px;
+    color: #ef9a9a;
+}
+
+.controls { z-index: 20; }
+
+.second {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.transport .split-btn.active:disabled {
+    background: transparent;
+    color: var(--accent-base);
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+}

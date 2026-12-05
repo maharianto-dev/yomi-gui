@@ -1,0 +1,90 @@
+@page "/backstage"
+
+<PageTitle>Backstage · Yomi</PageTitle>
+
+<div class="tab-content">
+    <div class="header">
+        <h1>Backstage</h1>
+        <p>Behind the scenes of <span class="brand-initial">Y</span>omi</p>
+    </div>
+
+    <div class="page-body">
+        <section class="glass-card backstage">
+            <div class="logo-wrapper">
+                <YomiLogo Large />
+                <span class="logo-tagline">Search. Watch. Autonomy.</span>
+            </div>
+
+            <div class="content">
+                <p class="description">
+                    <span class="brand-initial">Y</span>omi is a standalone anime player developed by VANTASEED. It searches, resolves, plays and
+                    downloads on its own, and carries on the work of <strong>yomi-cli</strong>, the studio's terminal tool, with covers,
+                    episode grids, a built-in player and a download queue.
+                </p>
+
+                <div class="features">
+                    <div class="feature">
+                        <span class="mark"><YomiIcon Name="check" /></span>
+                        <div><strong>Self-Contained</strong><span>One .NET app, with its own stream resolver, relay and history.</span></div>
+                    </div>
+                    <div class="feature">
+                        <span class="mark"><YomiIcon Name="screen" /></span>
+                        <div><strong>Watch Anywhere You Like</strong><span>Play in the browser, or hand an episode to mpv, VLC or Syncplay.</span></div>
+                    </div>
+                    <div class="feature">
+                        <span class="mark"><YomiIcon Name="download" /></span>
+                        <div><strong>Keep a Copy</strong><span>Queue single episodes or whole ranges for download with live progress.</span></div>
+                    </div>
+                    <div class="feature">
+                        <span class="mark"><YomiIcon Name="sliders" /></span>
+                        <div><strong>Make It Yours</strong><span>Accent colours, glass panels and a wallpaper for every section.</span></div>
+                    </div>
+                </div>
+
+                <div class="github">
+                    <span>Explore more of my work and projects on GitHub:</span>
+                    <a href="https://github.com/VANTASEED" target="_blank" rel="noopener" class="action-btn gold">GitHub / VANTASEED Studio</a>
+                </div>
+
+                <div class="acknowledgements">
+                    <h3>Acknowledgements & Resources</h3>
+                    <p><span class="brand-initial">Y</span>omi stands on the shoulders of these projects and services:</p>
+                    <div class="grid">
+                        @foreach (var item in Credits)
+                        {
+                            <div class="credit">
+                                <strong>@item.Name</strong>
+                                <span>@item.Role</span>
+                                <a href="@item.Url" target="_blank" rel="noopener">@item.LinkText</a>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <p class="legal">
+                    Yomi does not host or distribute video or subtitle files. Use it only where permitted by applicable law and the terms
+                    of the services involved. Yomi is derived from yomi-cli and ani-cli, and is distributed under the GNU GPL-3.0.
+                </p>
+
+                <div class="studio">
+                    <p>Powered by copious amounts of instant noodles, questionable caffeine tolerance,<br />and a stubborn refusal to go touch grass.</p>
+                    <img src="images/VSLogo_White.png" alt="VANTASEED Studio" />
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    private static readonly (string Name, string Role, string Url, string LinkText)[] Credits =
+    [
+        ("ani-cli", "Where the lineage began", "https://github.com/pystardust/ani-cli", "GitHub Repository"),
+        ("AniList", "Anime Metadata", "https://anilist.co/", "Official Website"),
+        ("Yomi.to", "Watch Routes", "https://yomi.to/", "Official Website"),
+        ("mpv", "Media Player", "https://mpv.io/", "Official Website"),
+        ("yt-dlp", "Download Engine", "https://github.com/yt-dlp/yt-dlp", "GitHub Repository"),
+        ("hls.js", "Browser Playback", "https://github.com/video-dev/hls.js", "GitHub Repository"),
+        ("Blazor", "Web Framework", "https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor", "Official Website"),
+        ("Asap Condensed", "Typeface (OFL)", "https://fonts.google.com/specimen/Asap+Condensed", "Google Fonts"),
+    ];
+}

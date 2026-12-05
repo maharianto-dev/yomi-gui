@@ -1,0 +1,341 @@
+@page "/watch/{Id:int}/{Episode:int}"
+@implements IAsyncDisposable
+@inject NavigationManager Navigation
+@inject AniListClient AniList
+@inject SettingsStore Settings
+@inject LibraryStore Library
+@inject PlayCoordinator Play
+@inject StreamResolver Resolver
+@inject StreamRelay Relay
+@inject IJSRuntime JS
+
+<PageTitle>@(_anime?.Title ?? "Watch") · Episode @Episode · Yomi</PageTitle>
+
+<div class="tab-content">
+    <div class="header">
+        <h1>@(_anime?.Title ?? "Now Watching")</h1>
+        <p><a href="anime/@Id"><YomiIcon Name="back" /> All episodes</a> · Episode @Episode · @(CurrentMode == "dub" ? "Dubbed" : "Subbed")</p>
+    </div>
+
+    <div class="page-body">
+        <section class="stage">
+            @if (_embedUrl is not null)
+            {
+                @* Sandboxed: this player cannot open pop-ups or take over the page. *@
+                <iframe @key="_embedUrl" src="@_embedUrl" title="@Server.Name player" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+            }
+            else if (_session is not null && _resolution is not null)
+            {
+                <video @key="_playerKey" @ref="_video" controls playsinline crossorigin="anonymous" aria-label="Video player"></video>
+            }
+            else if (_error is null)
+            {
+                <div class="stage-overlay"><Loader Text="@_status" /></div>
+            }
+            else
+            {
+                <div class="stage-overlay">
+                    <p class="stage-error">✖ @_error</p>
+                    <div class="row">
+                        <button class="action-btn" @onclick="LoadAsync">Try Again</button>
+                        @if (_anime is not null)
+                        {
+                            <button class="action-btn outline" @onclick="OpenExternally">Open in Local Player</button>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+
+        <StatusNote Kind="error" Message="@_playerError" OnClose="() => _playerError = null">
+            <button class="action-btn quiet" @onclick="LoadAsync">Reload Stream</button>
+        </StatusNote>
+        <StatusNote Kind="success" Message="@_notice" OnClose="() => _notice = null" />
+
+        <section class="glass-card controls">
+            <div class="row servers">
+                <PillDropdown Prefix="Server" Items="ServerItems" Value="@Server.Id" ValueChanged="ChangeServerAsync" Upward="true" />
+                @if (!Server.IsDirect)
+                {
+                    <span class="hint">@Server.Name's own player: quality and subtitles are chosen inside it.</span>
+                }
+            </div>
+            <div class="row">
+                <div class="split-pill transport">
+                    <button class="split-btn" @onclick="() => Go(Episode - 1)" disabled="@(!HasPrevious)"><YomiIcon Name="previous" /> Previous</button>
+                    <button class="split-btn" @onclick="ReplayAsync" disabled="@(_session is null)"><YomiIcon Name="replay" /> Replay</button>
+                    <button class="split-btn active" @onclick="() => Go(Episode + 1)" disabled="@(!HasNext)">Next <YomiIcon Name="play" /></button>
+                </div>
+                @if (_anime is not null)
+                {
+                    <PillDropdown Prefix="Episode" Items="EpisodeItems" Value="@Episode.ToString()" ValueChanged="value => Go(int.Parse(value))" />
+                }
+                <div class="toggle-group" role="group" aria-label="Audio">
+                    <button class="toggle-btn @(CurrentMode == "sub" ? "active" : "")" @onclick='() => SwitchMode("sub")'>Sub</button>
+                    <button class="toggle-btn @(CurrentMode == "dub" ? "active" : "")" @onclick='() => SwitchMode("dub")'>Dub</button>
+                </div>
+                @if (Server.IsDirect)
+                {
+                    <PillDropdown Prefix="Quality" Items="QualityItems" Value="@_quality" ValueChanged="ChangeQualityAsync" Disabled="@(_resolution is null)" />
+                    <PillDropdown Prefix="Subtitles" Items="SubtitleItems" Value="@_subtitle" ValueChanged="ChangeSubtitleAsync" Disabled="@(_resolution is null)" />
+                }
+            </div>
+            <div class="row second">
+                @if (Server.IsDirect)
+                {
+                    <label class="check">
+                        <input type="checkbox" checked="@Settings.Current.AutoNext" @onchange="ToggleAutoNext" />
+                        Play the next episode automatically
+                    </label>
+                }
+                else
+                {
+                    <span class="hint">Local player and download use the Yomi Player stream.</span>
+                }
+                <span class="spacer"></span>
+                <button class="action-btn outline" @onclick="OpenExternally" disabled="@(_anime is null)">Open in Local Player</button>
+                <button class="action-btn" @onclick="Download" disabled="@(_anime is null)">⭳ Download</button>
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    private AnimeInfo? _anime;
+    private StreamResolution? _resolution;
+    private RelaySession? _session;
+    private ElementReference _video;
+    private DotNetObjectReference<Watch>? _self;
+    private CancellationTokenSource? _request;
+    private (int, int, string) _loaded;
+    private string? _embedUrl;
+    private string _status = "Loading...";
+    private string? _error;
+    private string? _playerError;
+    private string? _notice;
+    private string _quality = "";
+    private string _subtitle = "off";
+    private int _playerKey;
+    private bool _startPlayer;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [Parameter]
+    public int Episode { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Mode { get; set; }
+
+    private string CurrentMode => Mode is "sub" or "dub" ? Mode : Settings.Current.Mode;
+
+    private WatchServer Server => Servers.Find(Settings.Current.Server);
+
+    private static IReadOnlyList<DropdownItem> ServerItems =>
+        Servers.All.Select(server => new DropdownItem(server.Id, server.Note is { } note ? $"{server.Name} · {note}" : server.Name)).ToList();
+
+    private bool HasPrevious => Episode > 1;
+
+    private bool HasNext => _anime is not null && Episode < _anime.ReleasedEpisodes;
+
+    private IReadOnlyList<DropdownItem> EpisodeItems =>
+        Enumerable.Range(1, _anime?.ReleasedEpisodes ?? 0)
+            .Select(number => new DropdownItem(number.ToString(), number.ToString()))
+            .ToList();
+
+    private IReadOnlyList<DropdownItem> QualityItems =>
+        _resolution?.Links.Select(link => new DropdownItem(link.Label, link.Label)).ToList() ?? [];
+
+    private IReadOnlyList<DropdownItem> SubtitleItems =>
+    [
+        new("off", "Off"),
+        .. _resolution?.Tracks.Select((track, index) => new DropdownItem(index.ToString(), track.Label)) ?? [],
+    ];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (Id, Episode, CurrentMode);
+        if (key == _loaded) return;
+        _loaded = key;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _request?.Cancel();
+        var request = _request = new CancellationTokenSource();
+        var token = request.Token;
+        var (id, episode, mode) = (Id, Episode, CurrentMode);
+
+        await StopStreamAsync();
+        _embedUrl = null;
+        _error = _playerError = _notice = null;
+        _status = "Fetching details...";
+        if (_anime?.Id != id) _anime = null;
+        StateHasChanged();
+
+        try
+        {
+            var anime = await AniList.GetAsync(id, token) ?? throw new YomiException("AniList does not know this title.");
+            token.ThrowIfCancellationRequested();
+            _anime = anime;
+            if (episode < 1 || episode > anime.ListedEpisodes || !anime.IsReleased(episode))
+            {
+                throw new YomiException($"Episode {episode} is not available yet.");
+            }
+
+            var reference = Play.Episode(anime, episode);
+            var server = Server;
+            if (!server.IsDirect)
+            {
+                _embedUrl = Servers.EmbedUrl(server, anime.Id, anime.MalId, episode, mode);
+                Library.Record(reference);
+                StateHasChanged();
+                return;
+            }
+
+            _status = "Resolving the stream...";
+            StateHasChanged();
+
+            var resolution = await Resolver.ResolveAsync(reference, new PlaybackOptions(mode, Settings.Current.Quality), token);
+            token.ThrowIfCancellationRequested();
+            Library.Record(reference);
+            var session = Relay.Open(rebaseTimestamps: false);
+
+            _resolution = resolution;
+            _session = session;
+            _quality = resolution.Links.FirstOrDefault(link => link.Url == resolution.SelectedUrl)?.Label ?? resolution.Links[0].Label;
+            var selected = resolution.Tracks.ToList().FindIndex(track => track.Url == resolution.SubtitleUrl);
+            _subtitle = selected < 0 ? "off" : selected.ToString();
+            _playerKey++;
+            _startPlayer = true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (YomiException ex)
+        {
+            _error = ex.Message;
+        }
+
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_startPlayer || _session is not { } session || _resolution is not { } resolution) return;
+        _startPlayer = false;
+
+        _self ??= DotNetObjectReference.Create(this);
+        var options = new
+        {
+            source = session.LocalPath(resolution.SelectedUrl),
+            tracks = resolution.Tracks.Select(track => new { label = track.Label, src = session.LocalPath(track.Url) }).ToArray(),
+            subtitle = SubtitleIndex,
+        };
+
+        try
+        {
+            await JS.InvokeVoidAsync("yomi.player.load", _video, options, _self);
+        }
+        catch (JSException ex)
+        {
+            _playerError = ex.Message.Split('\n')[0];
+            StateHasChanged();
+        }
+    }
+
+    private int SubtitleIndex => int.TryParse(_subtitle, out var index) ? index : -1;
+
+    private async Task ChangeQualityAsync(string label)
+    {
+        if (_session is null || _resolution?.Links.FirstOrDefault(link => link.Label == label) is not { } link) return;
+        _quality = label;
+        await JS.InvokeVoidAsync("yomi.player.setSource", _video, _session.LocalPath(link.Url));
+    }
+
+    private async Task ChangeSubtitleAsync(string value)
+    {
+        if (_resolution is null) return;
+        _subtitle = value;
+
+        var saved = Library.Subtitles;
+        Library.SaveSubtitles(SubtitleIndex < 0
+            ? saved with { Enabled = false }
+            : new SubtitleSettings(true, _resolution.Tracks[SubtitleIndex].Label));
+
+        await JS.InvokeVoidAsync("yomi.player.setSubtitle", _video, SubtitleIndex);
+    }
+
+    private async Task ReplayAsync() => await JS.InvokeVoidAsync("yomi.player.replay", _video);
+
+    private void Go(int episode) => Navigation.NavigateTo(PlayCoordinator.WatchUrl(Id, episode, CurrentMode));
+
+    private async Task ChangeServerAsync(string id)
+    {
+        Settings.Update(settings => settings with { Server = id });
+        await LoadAsync();
+    }
+
+    private void SwitchMode(string mode)
+    {
+        if (mode != CurrentMode) Navigation.NavigateTo(PlayCoordinator.WatchUrl(Id, Episode, mode), replace: true);
+    }
+
+    private void ToggleAutoNext(ChangeEventArgs e) =>
+        Settings.Update(settings => settings with { AutoNext = e.Value is true });
+
+    private async Task OpenExternally()
+    {
+        if (_anime is null) return;
+        if (_session is not null) await JS.InvokeVoidAsync("yomi.player.pause", _video);
+        Play.PlayExternally(_anime, [Episode], CurrentMode);
+    }
+
+    private void Download()
+    {
+        if (_anime is null) return;
+        var added = Play.Download(_anime, [Episode], CurrentMode);
+        _notice = added == 0 ? "This episode is already queued." : "Queued for download.";
+    }
+
+    [JSInvokable]
+    public Task OnPlaybackEnded() => InvokeAsync(() =>
+    {
+        if (Settings.Current.AutoNext && HasNext) Go(Episode + 1);
+    });
+
+    [JSInvokable]
+    public Task OnPlayerError(string message) => InvokeAsync(() =>
+    {
+        _playerError = message;
+        StateHasChanged();
+    });
+
+    private async Task StopStreamAsync()
+    {
+        _startPlayer = false;
+        if (_session is not { } session) return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("yomi.player.destroy", _video);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException)
+        {
+            // The page is already gone.
+        }
+
+        Relay.Close(session.Token);
+        _session = null;
+        _resolution = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _request?.Cancel();
+        await StopStreamAsync();
+        _self?.Dispose();
+    }
+}

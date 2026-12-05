@@ -1,0 +1,17 @@
+<div class="tools">
+    @foreach (var tool in Items)
+    {
+        <div class="tool-row">
+            <div class="tool-info">
+                <span class="tool-name">@tool.Name</span>
+                <span class="tool-meta">@tool.Purpose · optional</span>
+            </div>
+            <span class="pill @(tool.Found ? "ready" : "")">@(tool.Found ? "Ready" : "Not Installed")</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ToolStatus> Items { get; set; } = [];
+}

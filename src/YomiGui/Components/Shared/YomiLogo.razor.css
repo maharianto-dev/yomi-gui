@@ -1,0 +1,16 @@
+.yomi-logo {
+    display: inline-block;
+    width: 148px;
+    max-width: 100%;
+    height: auto;
+    vertical-align: middle;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.25));
+}
+
+.yomi-logo.large {
+    width: 300px;
+}
+
+@media (max-width: 760px) {
+    .yomi-logo:not(.large) { width: 100px; }
+}

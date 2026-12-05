@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 160">
+  <title>Yomi</title>
+  <!-- Original lettering: studio-blue Y, black script, and a continuous white keyline. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#fff" stroke-width="22">
+      <path d="M166 69C149 58 128 75 123 96C117 120 131 127 148 114C165 101 179 77 166 69Z"/>
+      <path d="M175 120L196 71L188 95C216 60 234 60 222 87L208 120C241 74 261 60 251 88L241 113C237 127 253 122 265 108"/>
+      <path d="M285 72L268 110C260 130 283 126 301 109M294 48L299 37"/>
+    </g>
+    <g stroke="#050505" stroke-width="13">
+      <path d="M166 69C149 58 128 75 123 96C117 120 131 127 148 114C165 101 179 77 166 69Z"/>
+      <path d="M175 120L196 71L188 95C216 60 234 60 222 87L208 120C241 74 261 60 251 88L241 113C237 127 253 122 265 108"/>
+      <path d="M285 72L268 110C260 130 283 126 301 109M294 48L299 37"/>
+    </g>
+  </g>
+  <path fill="#1428f0" stroke="#fff" stroke-width="5" stroke-linejoin="round" d="M58 14C47 11 42 20 39 33L26 69C18 92 27 105 44 105C60 105 75 91 88 75L69 113C61 129 49 138 33 142C26 144 28 151 35 152C57 155 76 141 87 120L141 24C149 10 135 6 127 15L80 77C65 96 40 107 45 81L65 33C70 21 67 15 58 14Z"/>
+</svg>

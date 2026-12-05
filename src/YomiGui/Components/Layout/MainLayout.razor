@@ -1,0 +1,111 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject SettingsStore Settings
+@inject WallpaperStore Wallpapers
+@inject IJSRuntime JS
+
+<AccentManager />
+
+<div class="home-container">
+    @* Two layers so wallpapers cross-fade between sections. *@
+    <div class="bg-layer @(_firstActive ? "active" : "")" style="@Background(_first)"></div>
+    <div class="bg-layer @(_firstActive ? "" : "active")" style="@Background(_second)"></div>
+
+    <aside class="left-container">
+        <div class="left-bg-overlay"></div>
+
+        <a class="brand" href=""><YomiLogo /></a>
+
+        <nav class="menubutton-container" aria-label="Main">
+            <a class="@Menu("dashboard")" href="">Dashboard</a>
+            <div class="separator"></div>
+            <a class="@Menu("anime")" href="anime">Anime</a>
+            <a class="@Menu("history")" href="history">History</a>
+            <a class="@Menu("downloads")" href="downloads">Downloads</a>
+            <div class="separator"></div>
+            <a class="@Menu("settings")" href="settings">Settings</a>
+        </nav>
+
+        <div class="backstage-link-container">
+            <a class="backstage-link @(_section == "backstage" ? "active" : "")" href="backstage">backstage</a>
+        </div>
+    </aside>
+
+    <div class="right-container">
+        <div class="right-bg-overlay"></div>
+        <main class="right-content" id="right-content">
+            @Body
+        </main>
+        <NowPlayingBar />
+    </div>
+</div>
+
+@code {
+    private string _section = "dashboard";
+    private string? _first;
+    private string? _second;
+    private bool _firstActive = true;
+
+    protected override void OnInitialized()
+    {
+        _section = Section(Navigation.Uri);
+        _first = Wallpapers.Url(_section);
+        Navigation.LocationChanged += OnLocationChanged;
+        Settings.Changed += OnSettingsChanged;
+
+        if (!Settings.Current.Onboarded)
+        {
+            Navigation.NavigateTo("start", replace: true);
+        }
+    }
+
+    private string Section(string uri)
+    {
+        var path = Navigation.ToBaseRelativePath(uri).Split('?', '#')[0];
+        var first = path.Split('/')[0];
+        return first switch
+        {
+            "" => "dashboard",
+            "watch" => "anime",
+            _ => first,
+        };
+    }
+
+    private string Menu(string section) => _section == section ? "menubutton active" : "menubutton";
+
+    private static string Background(string? url) => url is null ? "" : $"background-image: url('{url}')";
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(async () =>
+    {
+        var section = Section(e.Location);
+        if (section != _section)
+        {
+            _section = section;
+            Show(Wallpapers.Url(section));
+        }
+
+        StateHasChanged();
+        await JS.InvokeVoidAsync("yomi.scrollTop", "right-content");
+    });
+
+    private void OnSettingsChanged() => InvokeAsync(() =>
+    {
+        var url = Wallpapers.Url(_section);
+        if (url != (_firstActive ? _first : _second)) Show(url);
+        StateHasChanged();
+    });
+
+    private void Show(string? url)
+    {
+        if (_firstActive) _second = url;
+        else _first = url;
+        _firstActive = !_firstActive;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        Settings.Changed -= OnSettingsChanged;
+    }
+}

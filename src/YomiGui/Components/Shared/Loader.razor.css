@@ -1,0 +1,29 @@
+.loader-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 2rem 0;
+}
+
+.loader-box p {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    color: #888;
+}
+
+.loader-mark {
+    width: 48px;
+    height: 48px;
+    animation: pulse 1.5s infinite ease-in-out;
+}
+
+.loader-mark img { display: block; width: 100%; height: 100%; }
+
+@keyframes pulse {
+    0% { transform: scale(0.8); opacity: 0.5; }
+    70% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0.8); opacity: 0.5; }
+}

@@ -1,0 +1,38 @@
+@* The sleeve and peeking tape from the Autonomuse video gallery. *@
+<article class="vhs-card">
+    <a class="vhs-top" href="@Href" aria-label="@Title">
+        <div class="tape-wrapper">
+            <div class="tape-inner">
+                <img class="tape-img" src="images/vhs_tape.png" alt="" />
+                <img class="tape-label" src="@Image" alt="" loading="lazy" />
+            </div>
+        </div>
+        <div class="sleeve">
+            <img src="@Image" alt="" loading="lazy" />
+        </div>
+    </a>
+    <div class="vhs-bottom">
+        <h3 title="@Title">@Title</h3>
+        <p class="caption">@Caption</p>
+        <div class="vhs-actions">@ChildContent</div>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public string? Caption { get; set; }
+
+    [Parameter]
+    public string? ImageUrl { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string Image => ImageUrl ?? "images/empty_thumbnail.svg";
+}

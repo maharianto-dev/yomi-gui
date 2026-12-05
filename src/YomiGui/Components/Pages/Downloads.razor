@@ -1,0 +1,103 @@
+@page "/downloads"
+@implements IDisposable
+@inject DownloadManager Manager
+@inject SettingsStore Settings
+
+<PageTitle>Downloads · Yomi</PageTitle>
+
+<div class="tab-content">
+    <div class="header">
+        <h1>Downloads</h1>
+        <p>Saved to <span class="code">@Settings.DownloadFolder</span></p>
+    </div>
+
+    <div class="page-body">
+        <section class="glass-card">
+            <div class="section-head">
+                <h2 class="section-title">Queue</h2>
+                <div class="row">
+                    <button class="action-btn outline" @onclick="OpenFolder">Open Folder</button>
+                    <button class="action-btn" @onclick="Manager.ClearFinished" disabled="@(!_jobs.Any(job => !job.IsActive))">Clear Finished</button>
+                </div>
+            </div>
+
+            <StatusNote Kind="warn" Message="@_notice" OnClose="() => _notice = null" />
+
+            @if (_jobs.Count == 0)
+            {
+                <div class="empty-state">Nothing queued. Pick episodes on a title's page and press Download.</div>
+            }
+            else
+            {
+                <div class="list">
+                    @foreach (var job in _jobs.AsEnumerable().Reverse())
+                    {
+                        <div class="list-row" @key="job.Id">
+                            <div class="list-main">
+                                <span class="list-title" title="@job.FilePath">@job.Episode.Label</span>
+                                <span class="list-meta">@(job.Options.Mode == "dub" ? "Dub" : "Sub") · @QualityChoices.Label(job.Options.Quality) · @job.Detail</span>
+                                @if (job.State == DownloadState.Running)
+                                {
+                                    <div class="progress-bar">
+                                        @if (job.Percent is { } percent)
+                                        {
+                                            <div class="progress-fill" style="width: @percent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                        }
+                                        else
+                                        {
+                                            <div class="progress-fill indeterminate"></div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <span class="pill @Badge(job.State)">@(job.State == DownloadState.Running && job.Percent is { } value ? $"{value:0}%" : job.State.ToString())</span>
+                            @if (job.IsActive)
+                            {
+                                <button class="action-btn danger" @onclick="() => Manager.Cancel(job.Id)">Stop</button>
+                            }
+                            else if (job.State != DownloadState.Completed)
+                            {
+                                <button class="action-btn outline" @onclick="() => Manager.Retry(job.Id)">Retry</button>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<DownloadJob> _jobs = [];
+    private string? _notice;
+
+    protected override void OnInitialized()
+    {
+        Manager.Changed += OnChanged;
+        _jobs = Manager.Jobs;
+    }
+
+    private static string Badge(DownloadState state) => state switch
+    {
+        DownloadState.Completed => "ready",
+        DownloadState.Failed => "missing",
+        DownloadState.Cancelled => "warning",
+        DownloadState.Running => "accent",
+        _ => "",
+    };
+
+    private void OpenFolder()
+    {
+        _notice = FolderOpener.Open(Settings.DownloadFolder)
+            ? null
+            : $"Could not open a file manager. The folder is {Settings.DownloadFolder}";
+    }
+
+    private void OnChanged() => InvokeAsync(() =>
+    {
+        _jobs = Manager.Jobs;
+        StateHasChanged();
+    });
+
+    public void Dispose() => Manager.Changed -= OnChanged;
+}

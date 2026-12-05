@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <title>Yomi</title>
+  <circle cx="80" cy="80" r="65" fill="#fff" stroke="#fff" stroke-width="8"/>
+  <circle cx="80" cy="80" r="57" fill="none" stroke="#1428f0" stroke-width="10"/>
+  <path fill="#1428f0" stroke="#fff" stroke-width="5" stroke-linejoin="round" d="M58 14C47 11 42 20 39 33L26 69C18 92 27 105 44 105C60 105 75 91 88 75L69 113C61 129 49 138 33 142C26 144 28 151 35 152C57 155 76 141 87 120L141 24C149 10 135 6 127 15L80 77C65 96 40 107 45 81L65 33C70 21 67 15 58 14Z"/>
+</svg>

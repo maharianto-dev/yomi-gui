@@ -1,0 +1,68 @@
+@page "/start"
+@layout SetupLayout
+@inject NavigationManager Navigation
+@inject SettingsStore Settings
+@inject LibraryStore Library
+
+<PageTitle>Welcome · Yomi</PageTitle>
+
+<div class="container">
+    <div class="welcome">
+        <h1 class="logo-title"><YomiLogo Large /></h1>
+        <p class="tagline">Search. Watch. Autonomy.</p>
+
+        <div class="steps">
+            @foreach (var step in Steps)
+            {
+                <div class="step @(step.Ready ? "completed" : "")">
+                    <div class="indicator">@step.Number</div>
+                    <div class="info">
+                        <span class="title">@step.Title</span>
+                        <span class="status" title="@step.Detail">@step.Detail</span>
+                    </div>
+                    <span class="pill @(step.Ready ? "ready" : "")">@(step.Ready ? "Ready" : "Optional")</span>
+                </div>
+            }
+        </div>
+
+        <div class="footer">
+            <button class="next" @onclick="Finish">Let's Start</button>
+            <div class="links">
+                <button class="link" @onclick="Check">Re-check</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<ToolStatus> _tools = [];
+    private int _series;
+
+    protected override void OnInitialized()
+    {
+        _series = Library.ReadHistory().Count;
+        Check();
+    }
+
+    private void Check() => _tools = Tools.Check();
+
+    private bool Found(params string[] names) => _tools.Any(tool => tool.Found && names.Contains(tool.Name));
+
+    private IEnumerable<Step> Steps =>
+    [
+        new(1, "Browser player", true, "Built in. Nothing to install."),
+        new(2, "Local player", Found("mpv", "VLC", "Syncplay"),
+            Found("mpv", "VLC", "Syncplay") ? "A local player is available." : "Install mpv or VLC to watch outside the browser."),
+        new(3, "Downloader", Found("yt-dlp", "ffmpeg"),
+            Found("yt-dlp", "ffmpeg") ? "Episodes can be downloaded." : "Install yt-dlp or ffmpeg to download episodes."),
+        new(4, "Watch history", true, _series > 0 ? $"{_series} series ready to continue." : "Starts empty."),
+    ];
+
+    private void Finish()
+    {
+        Settings.Update(settings => settings with { Onboarded = true });
+        Navigation.NavigateTo("", replace: true);
+    }
+
+    private sealed record Step(int Number, string Title, bool Ready, string Detail);
+}

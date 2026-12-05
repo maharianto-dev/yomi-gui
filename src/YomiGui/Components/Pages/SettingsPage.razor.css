@@ -1,0 +1,183 @@
+/* Each setting keeps its natural width and moves to the next row as a whole,
+   instead of being squeezed into an equal column. */
+.setting-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.75rem;
+    align-items: flex-start;
+}
+
+.setting-grid > div {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.setting-grid > label {
+    flex: 1 1 260px;
+    max-width: 460px;
+}
+
+/* On phones the long rows of choices become an even grid, so no single choice is left dangling. */
+@media (max-width: 560px) {
+    .setting-grid > div:has(> .many) { flex-basis: 100%; }
+    .toggle-group.many { display: grid; grid-template-columns: repeat(3, 1fr); }
+}
+
+.check input { flex-shrink: 0; }
+
+.checks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 1.25rem;
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+hr {
+    border: none;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    margin: 1.75rem 0;
+}
+
+.swatches {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.swatch:hover { transform: scale(1.12); }
+.swatch.active { border-color: #fff; box-shadow: 0 0 0 3px var(--accent-glow); }
+
+.color-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: #0d0d0d;
+    padding: 0 16px 0 7px;
+    border-radius: 50px;
+    border: 1px solid #333;
+    color: #aaa;
+    height: var(--pill-height);
+}
+
+.color-picker input {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--accent-base);
+    border-radius: 50%;
+    overflow: hidden;
+    background: none;
+    cursor: pointer;
+    color-scheme: dark;
+}
+
+.color-picker input::-webkit-color-swatch-wrapper { padding: 0; }
+.color-picker input::-webkit-color-swatch { border: none; border-radius: 50%; }
+.color-picker input::-moz-color-swatch { border: none; border-radius: 50%; }
+
+.sliders {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 1.25rem;
+}
+
+.config-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.2rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.config-group h3 {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--accent-base);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.wallpapers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+.bg-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 12px 0 3px;
+    background: #0d0d0d;
+    border: 1px solid #333;
+    border-radius: 50px;
+    transition: border-color 0.2s;
+    height: var(--pill-height);
+}
+
+.bg-item:hover,
+.bg-item:focus-within { border-color: var(--accent-base); }
+
+.bg-pick {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    flex: 1;
+    cursor: pointer;
+    position: relative;
+}
+
+.bg-preview {
+    width: var(--pill-inner);
+    height: var(--pill-inner);
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--accent-base);
+    flex-shrink: 0;
+}
+
+.bg-preview.empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #222;
+    border-color: #444;
+}
+
+.tab-name {
+    font-size: 0.85rem;
+    color: #aaa;
+    text-transform: capitalize;
+}
+
+/* Visually hidden but still focusable. */
+.bg-pick ::deep .bg-file {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}

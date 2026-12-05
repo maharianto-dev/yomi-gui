@@ -1,0 +1,39 @@
+<a class="poster-card" href="anime/@Anime.Id">
+    <div class="poster-art">
+        @if (Anime.CoverUrl is not null)
+        {
+            <img src="@Anime.CoverUrl" alt="" loading="lazy" />
+        }
+        else
+        {
+            <img src="images/empty_cover.svg" alt="" />
+        }
+        @if (Anime.Score is > 0)
+        {
+            <span class="score">★ @(Anime.Score)</span>
+        }
+        <span class="play"><YomiIcon Name="play" /></span>
+    </div>
+    <div class="poster-info">
+        <h3 title="@Anime.Title">@Anime.Title</h3>
+        <div class="pill-row">
+            @if (Anime.Year is > 0)
+            {
+                <span class="pill year">@Anime.Year</span>
+            }
+            @if (Anime.Format is not null)
+            {
+                <span class="pill">@Anime.Format.Replace('_', ' ')</span>
+            }
+            @if (Anime.ListedEpisodes > 0)
+            {
+                <span class="pill accent">@Anime.ListedEpisodes ep</span>
+            }
+        </div>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public AnimeInfo Anime { get; set; } = default!;
+}

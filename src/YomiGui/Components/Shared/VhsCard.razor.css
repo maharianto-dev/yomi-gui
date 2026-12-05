@@ -1,0 +1,126 @@
+.vhs-card {
+    display: flex;
+    flex-direction: column;
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    transition: border-color 0.3s ease;
+    position: relative;
+    animation: fadeIn 0.4s ease-out;
+}
+
+.vhs-card:hover { border-color: var(--accent-base); z-index: 5; }
+
+.vhs-top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 16 / 11;
+    padding: 1rem;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sleeve {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    z-index: 10;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #1e1e1e;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sleeve img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.tape-wrapper {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    width: calc(100% - 2rem);
+    aspect-ratio: 16 / 9;
+    z-index: 5;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tape-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tape-img {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 2;
+}
+
+.tape-label {
+    position: absolute;
+    top: 36%;
+    left: 29%;
+    width: 42%;
+    height: 32%;
+    object-fit: cover;
+    z-index: 3;
+    border-radius: 4px;
+    filter: brightness(0.6);
+    opacity: 0.9;
+}
+
+.vhs-card:hover .vhs-top { transform: scale(1.03); }
+.vhs-card:hover .sleeve { transform: translateY(12px); }
+.vhs-card:hover .tape-wrapper { transform: translateY(12px); }
+.vhs-card:hover .tape-inner { transform: translateY(-55%); }
+
+.vhs-bottom {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1;
+}
+
+.vhs-bottom h3 {
+    margin: 0;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.caption {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--accent-base);
+}
+
+.vhs-actions {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    margin-top: auto;
+    padding-top: 0.7rem;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}

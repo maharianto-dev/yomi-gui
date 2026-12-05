@@ -1,0 +1,173 @@
+@page "/"
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject SettingsStore Settings
+@inject LibraryStore Library
+@inject AniListClient AniList
+@inject PlayCoordinator Play
+
+<PageTitle>Dashboard · Yomi</PageTitle>
+
+<div class="tab-content">
+    <div class="header">
+        <h1>Dashboard</h1>
+        <p>Welcome back to Yomi</p>
+    </div>
+
+    <div class="page-body">
+        <section class="glass-card">
+            <h2 class="section-title">Find Anime</h2>
+            <p class="section-desc">Choose how you like to listen, then search</p>
+
+            <div class="media-type-selector">
+                <button type="button" class="type-btn @(Settings.Current.Mode == "sub" ? "active" : "")" @onclick='() => SetMode("sub")'>
+                    <span class="type-icon"><YomiIcon Name="subtitles" /></span>
+                    <span class="type-label">Subbed</span>
+                </button>
+                <button type="button" class="type-btn @(Settings.Current.Mode == "dub" ? "active" : "")" @onclick='() => SetMode("dub")'>
+                    <span class="type-icon"><YomiIcon Name="microphone" /></span>
+                    <span class="type-label">Dubbed</span>
+                </button>
+            </div>
+
+            <form class="input-row" @onsubmit="Search">
+                <div class="input-wrapper">
+                    <input class="pill-input" placeholder="Search anime title..." aria-label="Search anime" @bind="_query" @bind:event="oninput" />
+                    @if (_query.Length > 0)
+                    {
+                        <button type="button" class="clear-btn" @onclick='() => _query = ""' aria-label="Clear"><YomiIcon Name="close" /></button>
+                    }
+                </div>
+                <button type="submit" class="action-btn gold" disabled="@string.IsNullOrWhiteSpace(_query)">Search</button>
+            </form>
+        </section>
+
+        <section class="glass-card">
+            <div class="section-head">
+                <h2 class="section-title">Continue Watching</h2>
+                @if (_history.Count > 0)
+                {
+                    <a class="action-btn outline" href="history">Full History</a>
+                }
+            </div>
+
+            @if (_history.Count == 0)
+            {
+                <div class="empty-state">Nothing here yet. Episodes you watch show up here.</div>
+            }
+            else
+            {
+                <div class="vhs-grid">
+                    @foreach (var entry in _history.Take(6))
+                    {
+                        var anime = Find(entry);
+                        var next = NextEpisode(entry, anime);
+                        <VhsCard @key="entry.AnimeId"
+                                 Title="@entry.Title"
+                                 Caption="@($"Last watched: episode {entry.Episode}")"
+                                 ImageUrl="@(anime?.BannerUrl ?? anime?.CoverUrl)"
+                                 Href="@(anime is null ? "history" : $"anime/{anime.Id}")">
+                            @if (anime is not null && next is { } number)
+                            {
+                                <button class="action-btn" @onclick="() => Play.Play(anime, [number], Settings.Current.Mode)"><YomiIcon Name="play" /> Episode @number</button>
+                            }
+                            else if (anime is not null)
+                            {
+                                <span class="pill ready">Caught up</span>
+                            }
+                        </VhsCard>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="glass-card">
+            <h2 class="section-title">Trending Now</h2>
+            <StatusNote Kind="error" Message="@_error">
+                <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
+            </StatusNote>
+            @if (_trending is null && _error is null)
+            {
+                <Loader Text="Asking AniList..." />
+            }
+            else if (_trending is not null)
+            {
+                <div class="poster-grid">
+                    @foreach (var anime in _trending)
+                    {
+                        <PosterCard @key="anime.Id" Anime="anime" />
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="version-info">Yomi v@(AppInfo.Version)</div>
+    </div>
+</div>
+
+@code {
+    private string _query = "";
+    private string? _error;
+    private IReadOnlyList<HistoryEntry> _history = [];
+    private IReadOnlyDictionary<int, AnimeInfo> _historyInfo = new Dictionary<int, AnimeInfo>();
+    private IReadOnlyList<AnimeInfo>? _trending;
+
+    protected override void OnInitialized()
+    {
+        Library.Changed += OnStateChanged;
+        ReadHistory();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            await LoadHistoryInfoAsync();
+            _trending = await AniList.TrendingAsync();
+        }
+        catch (YomiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void ReadHistory() => _history = Library.ReadHistory().Reverse().ToList();
+
+    private async Task LoadHistoryInfoAsync() =>
+        _historyInfo = await AniList.ByIdsAsync(_history.Take(6).Select(entry => entry.AniListId).OfType<int>());
+
+    private AnimeInfo? Find(HistoryEntry entry) => entry.AniListId is { } id ? _historyInfo.GetValueOrDefault(id) : null;
+
+    private static int? NextEpisode(HistoryEntry entry, AnimeInfo? anime) =>
+        anime is not null && entry.EpisodeNumber is { } watched && watched < anime.ReleasedEpisodes ? watched + 1 : null;
+
+    private void SetMode(string mode) => Settings.Update(settings => settings with { Mode = mode });
+
+    private void Search()
+    {
+        if (!string.IsNullOrWhiteSpace(_query))
+        {
+            Navigation.NavigateTo($"anime?q={Uri.EscapeDataString(_query.Trim())}");
+        }
+    }
+
+    private void OnStateChanged() => InvokeAsync(async () =>
+    {
+        ReadHistory();
+        try
+        {
+            await LoadHistoryInfoAsync();
+        }
+        catch (YomiException ex)
+        {
+            _error = ex.Message;
+        }
+
+        StateHasChanged();
+    });
+
+    public void Dispose() => Library.Changed -= OnStateChanged;
+}

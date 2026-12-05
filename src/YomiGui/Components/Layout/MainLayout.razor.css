@@ -1,0 +1,235 @@
+.home-container {
+    display: flex;
+    height: 100vh;
+    height: 100dvh;
+    background-color: #0d0d0d;
+    position: relative;
+    overflow: hidden;
+}
+
+.bg-layer {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0;
+    transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 0;
+}
+
+.bg-layer.active { opacity: 1; }
+
+.left-container {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 250px;
+    height: 100%;
+    padding: 1rem 0;
+    z-index: 10;
+    flex-shrink: 0;
+    position: relative;
+}
+
+.left-bg-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(30, 30, 30, var(--left-opacity));
+    backdrop-filter: blur(var(--left-blur));
+    transition: background 0.3s ease;
+    z-index: 1;
+}
+
+.brand {
+    position: absolute;
+    top: 28px;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    text-align: center;
+    text-decoration: none;
+}
+
+.right-container {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+}
+
+.right-bg-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(18, 18, 18, var(--right-opacity));
+    backdrop-filter: blur(var(--right-blur));
+    transition: background 0.3s ease;
+    z-index: 1;
+}
+
+.right-content {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 2;
+}
+
+.right-content::-webkit-scrollbar { width: 3px; }
+.right-content::-webkit-scrollbar-thumb { background: var(--accent-base); border-radius: 10px; }
+.right-content::-webkit-scrollbar-thumb:hover { background: var(--accent-bright); }
+
+.menubutton-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding: 40px 0 40px 25px;
+    border-right: 2px solid var(--accent-base);
+    position: relative;
+    z-index: 2;
+}
+
+.menubutton-container::before,
+.menubutton-container::after {
+    content: '';
+    position: absolute;
+    right: -3.2px;
+    width: 4px;
+    height: 4px;
+    background-color: var(--accent-base);
+    border-radius: 50%;
+}
+
+.menubutton-container::before { top: -25px; }
+.menubutton-container::after { bottom: -25px; }
+
+.menubutton {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 50px;
+    flex-shrink: 0;
+    margin: 5px 0;
+    padding-left: 20px;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 0.95rem;
+    border-radius: 50px 0 0 50px;
+    background-color: rgb(var(--card-bg-rgb));
+    background-image: linear-gradient(to right, var(--accent-base) 50%, rgb(var(--card-bg-rgb)) 50%);
+    /* Wider than two buttons, so the hidden accent half stays well clear of the left edge
+       at any button width or display scale. */
+    background-size: 220% 101%;
+    background-repeat: no-repeat;
+    background-position: 100% 0%;
+    background-origin: border-box;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    border-left: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+    border-right: none;
+    color: var(--general-text);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+}
+
+.menubutton::before,
+.menubutton::after {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    transition: opacity 0.2s ease-out;
+}
+
+.menubutton::before { content: "✦"; font-size: 14px; opacity: 0.8; }
+.menubutton::after {
+    content: "";
+    width: 10px;
+    height: 12px;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    opacity: 0;
+}
+
+.menubutton:hover::before,
+.menubutton.active::before { opacity: 0; }
+
+.menubutton:hover::after,
+.menubutton.active::after { opacity: 1; }
+
+.menubutton:hover,
+.menubutton.active {
+    background-position: 0% 0%;
+    color: var(--accent-text);
+    border-color: var(--accent-base);
+}
+
+.separator {
+    width: calc(100% - 40px);
+    background-color: #333;
+    height: 1px;
+    margin: 20px;
+}
+
+.backstage-link-container {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    text-align: center;
+}
+
+.backstage-link {
+    display: inline-block;
+    font-size: 0.7rem;
+    color: var(--general-text);
+    opacity: 0.45;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 50px;
+    text-decoration: none;
+    transition: all 0.25s ease;
+    padding: 4px 14px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+.backstage-link:hover,
+.backstage-link.active {
+    opacity: 0.9;
+    color: var(--accent-base);
+    border-color: var(--accent-base);
+    background: rgba(var(--accent-rgb), 0.08);
+}
+
+/* Short windows: let the menu sit between the wordmark and the backstage link. */
+@media (max-height: 640px) {
+    .menubutton-container { padding-block: 8px; }
+    .menubutton-container::before, .menubutton-container::after { display: none; }
+    .menubutton { height: 38px; margin: 3px 0; }
+    .separator { margin: 8px; }
+    .brand { top: 12px; }
+    .backstage-link-container { bottom: 10px; }
+}
+
+@media (max-width: 760px) {
+    .home-container { flex-direction: column; }
+    .left-container { width: 100%; height: auto; padding: 0.6rem; }
+    .brand { position: relative; top: 0; margin-bottom: 0.4rem; }
+    .menubutton-container { flex-direction: row; padding: 0 0 8px; border-right: none; border-bottom: 2px solid var(--accent-base); gap: 4px; }
+    .menubutton-container::before, .menubutton-container::after { display: none; }
+    .menubutton { flex: 1 1 auto; justify-content: center; width: auto; min-width: 0; height: 34px; padding: 0 6px; font-size: 0.82rem; border-radius: 50px; margin: 0; }
+    .menubutton::before, .menubutton::after { display: none; }
+    .separator { display: none; }
+    .backstage-link-container { position: static; transform: none; margin-top: 6px; z-index: 2; }
+    .right-container { height: auto; min-height: 0; }
+}

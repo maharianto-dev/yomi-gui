@@ -1,0 +1,40 @@
+.note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 18px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    color: #e0e0e0;
+    font-size: 0.88rem;
+    animation: fadeIn 0.3s ease-out;
+}
+
+.note.error { border-color: rgba(244, 67, 54, 0.35); }
+.note.warn { border-color: rgba(255, 152, 0, 0.35); }
+
+.note-left, .note-actions { display: flex; align-items: center; gap: 12px; }
+
+.note-icon { font-size: 1.1rem; font-weight: 700; color: var(--accent-base); }
+.success .note-icon { color: #4caf50; }
+.error .note-icon { color: #f44336; }
+.warn .note-icon { color: #ffeb3b; }
+
+.note-close {
+    background: transparent;
+    border: none;
+    color: #888;
+    font-size: 1.2rem;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.note-close:hover { color: #fff; }
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}

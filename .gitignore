@@ -1,0 +1,43 @@
+# .NET build output
+bin/
+obj/
+publish/
+artifacts/
+TestResults/
+coverage/
+*.binlog
+*.nupkg
+
+# Tests are kept locally and not published
+tests/
+
+# IDE and editor files
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.swp
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+__pycache__/
+
+# Local secrets and environment files
+.env
+.env.*
+.aws/
+*.pfx
+*.snk
+
+# Local assistant and agent folders
+.agents/
+.codex/
+.claude/

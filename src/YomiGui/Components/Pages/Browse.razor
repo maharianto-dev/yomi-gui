@@ -1,0 +1,141 @@
+@page "/anime"
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject AniListClient AniList
+
+<PageTitle>Anime · Yomi</PageTitle>
+
+<div class="tab-content">
+    <div class="header">
+        <h1>Anime Gallery</h1>
+        <p>Search titles from AniList</p>
+    </div>
+
+    <div class="page-body">
+        <section class="glass-card">
+            <form class="input-row" @onsubmit="Submit">
+                <div class="input-wrapper">
+                    <input class="pill-input" placeholder="Search anime title..." aria-label="Search anime" @bind="_input" @bind:event="oninput" />
+                    @if (_input.Length > 0)
+                    {
+                        <button type="button" class="clear-btn" @onclick="Clear" aria-label="Clear"><YomiIcon Name="close" /></button>
+                    }
+                </div>
+                <button type="submit" class="action-btn gold">Search</button>
+            </form>
+        </section>
+
+        <section class="glass-card">
+            <div class="section-head">
+                <h2 class="section-title">@(string.IsNullOrWhiteSpace(Query) ? "Trending Now" : $"Results for “{Query}”")</h2>
+                @if (_results is { Count: > 0 })
+                {
+                    <div class="row">
+                        <span>@Visible.Count titles</span>
+                        <PillDropdown Prefix="Sort" Items="SortOptions" @bind-Value="_sort" />
+                    </div>
+                }
+            </div>
+
+            <StatusNote Kind="error" Message="@_error">
+                <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
+            </StatusNote>
+
+            @if (_loading)
+            {
+                <Loader Text="Searching..." />
+            }
+            else if (_results is { Count: 0 })
+            {
+                <div class="empty-state">No results found.</div>
+            }
+            else if (_results is not null)
+            {
+                <div class="poster-grid">
+                    @foreach (var anime in Visible)
+                    {
+                        <PosterCard @key="anime.Id" Anime="anime" />
+                    }
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<DropdownItem> SortOptions =
+    [
+        new("relevance", "Relevance"),
+        new("title", "Title"),
+        new("year", "Newest"),
+        new("score", "Score"),
+    ];
+
+    private string _input = "";
+    private string _sort = "relevance";
+    private string? _loadedQuery;
+    private string? _error;
+    private bool _loading;
+    private IReadOnlyList<AnimeInfo>? _results;
+    private CancellationTokenSource? _request;
+
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Query { get; set; }
+
+    private IReadOnlyList<AnimeInfo> Visible => _sort switch
+    {
+        "title" => _results!.OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase).ToList(),
+        "year" => _results!.OrderByDescending(a => a.Year ?? 0).ToList(),
+        "score" => _results!.OrderByDescending(a => a.Score ?? 0).ToList(),
+        _ => _results!,
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var query = Query ?? "";
+        if (query == _loadedQuery) return;
+        _loadedQuery = query;
+        _input = query;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _request?.Cancel();
+        var request = _request = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var results = string.IsNullOrWhiteSpace(_loadedQuery)
+                ? await AniList.TrendingAsync(request.Token)
+                : await AniList.SearchAsync(_loadedQuery, request.Token);
+            if (request.IsCancellationRequested) return;
+            _results = results;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (YomiException ex)
+        {
+            _results = null;
+            _error = ex.Message;
+        }
+
+        _loading = false;
+    }
+
+    private void Submit() =>
+        Navigation.NavigateTo(string.IsNullOrWhiteSpace(_input) ? "anime" : $"anime?q={Uri.EscapeDataString(_input.Trim())}");
+
+    private void Clear()
+    {
+        _input = "";
+        Navigation.NavigateTo("anime");
+    }
+
+    public void Dispose() => _request?.Cancel();
+}

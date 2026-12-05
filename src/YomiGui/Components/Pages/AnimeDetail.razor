@@ -1,0 +1,322 @@
+@page "/anime/{Id:int}"
+@implements IDisposable
+@inject AniListClient AniList
+@inject SettingsStore Settings
+@inject LibraryStore Library
+@inject PlayCoordinator Play
+
+<PageTitle>@(_anime?.Title ?? "Anime") · Yomi</PageTitle>
+
+<div class="tab-content">
+    @if (_anime is null)
+    {
+        <div class="header">
+            <h1>Anime</h1>
+            <p><a href="anime">Back to the gallery</a></p>
+        </div>
+        <div class="page-body">
+            <StatusNote Kind="error" Message="@_error">
+                <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
+            </StatusNote>
+            @if (_error is null)
+            {
+                <Loader Text="Fetching details..." />
+            }
+        </div>
+    }
+    else
+    {
+        <div class="header">
+            <h1>@_anime.Title</h1>
+            <p>@(_anime.RomajiTitle != _anime.Title ? _anime.RomajiTitle : _anime.NativeTitle)</p>
+        </div>
+
+        <div class="page-body">
+            <section class="glass-card hero">
+                @if (_anime.BannerUrl is not null)
+                {
+                    <div class="banner" style="background-image: url('@_anime.BannerUrl')"></div>
+                }
+                <div class="hero-body">
+                    <img class="cover" src="@(_anime.CoverUrl ?? "images/empty_cover.svg")" alt="" />
+                    <div class="hero-text">
+                        <div class="pill-row">
+                            @if (_anime.Year is > 0)
+                            {
+                                <span class="pill year">@_anime.Year</span>
+                            }
+                            @if (_anime.Format is not null)
+                            {
+                                <span class="pill">@_anime.Format.Replace('_', ' ')</span>
+                            }
+                            @if (_anime.Status is not null)
+                            {
+                                <span class="pill @(_anime.Status == "RELEASING" ? "warning" : "")">@_anime.Status.Replace('_', ' ')</span>
+                            }
+                            @if (_anime.Score is > 0)
+                            {
+                                <span class="pill accent">★ @_anime.Score</span>
+                            }
+                            @foreach (var genre in _anime.Genres)
+                            {
+                                <span class="pill">@genre</span>
+                            }
+                        </div>
+                        @if (Countdown is { } countdown)
+                        {
+                            <div class="countdown">✦ Episode @_anime.NextEpisode airs @countdown</div>
+                        }
+                        <p class="description @(_expanded ? "expanded" : "")">@_anime.Description</p>
+                        @if (_anime.Description?.Length > 380)
+                        {
+                            <button class="text-btn" @onclick="() => _expanded = !_expanded">@(_expanded ? "Show less" : "Read more")</button>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            <section class="glass-card controls">
+                <div class="row">
+                    <div class="toggle-group" role="group" aria-label="Audio">
+                        <button class="toggle-btn @(_mode == "sub" ? "active" : "")" @onclick='() => _mode = "sub"'>Sub</button>
+                        <button class="toggle-btn @(_mode == "dub" ? "active" : "")" @onclick='() => _mode = "dub"'>Dub</button>
+                    </div>
+                    <PillDropdown Prefix="Quality" Items="QualityOptions" @bind-Value="_quality" />
+                    <PillDropdown Prefix="Play in" Items="TargetOptions" Value="@Settings.Current.PlayTarget" ValueChanged="SetTarget" />
+                    <span class="spacer"></span>
+                    @if (Resume is { } resume)
+                    {
+                        <button class="action-btn gold" @onclick="() => Start([resume])"><YomiIcon Name="play" /> @(_watched is null ? "Start watching" : $"Continue episode {resume}")</button>
+                    }
+                </div>
+            </section>
+
+            <section class="glass-card">
+                <div class="section-head">
+                    <h2 class="section-title">Episodes</h2>
+                    @if (_anime.ListedEpisodes > 0)
+                    {
+                        <div class="row">
+                            @if (!_selecting)
+                            {
+                                <button class="action-btn" @onclick="() => _selecting = true">Select</button>
+                            }
+                            else
+                            {
+                                <div class="split-pill">
+                                    <button class="split-btn" @onclick="EndSelection">Cancel</button>
+                                    <button class="split-btn" @onclick="SelectAll">Select All</button>
+                                </div>
+                                <input class="pill-input small number" type="number" min="1" max="@_anime.ReleasedEpisodes" placeholder="From" aria-label="Range start" @bind="_from" />
+                                <input class="pill-input small number" type="number" min="1" max="@_anime.ReleasedEpisodes" placeholder="To" aria-label="Range end" @bind="_to" />
+                                <button class="action-btn outline" @onclick="SelectRange" disabled="@(_from is null || _to is null)">Add Range</button>
+                                <button class="action-btn" @onclick="PlaySelected" disabled="@(_selected.Count == 0)"><YomiIcon Name="play" /> Play (@_selected.Count)</button>
+                                <button class="action-btn" @onclick="DownloadSelected" disabled="@(_selected.Count == 0)">⭳ Download (@_selected.Count)</button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <StatusNote Kind="success" Message="@_notice" OnClose="() => _notice = null">
+                    <a class="action-btn quiet" href="downloads">View Downloads</a>
+                </StatusNote>
+
+                @if (_anime.ListedEpisodes == 0)
+                {
+                    <div class="empty-state">No episodes have been released yet.</div>
+                }
+                else
+                {
+                    @if (_pages > 1)
+                    {
+                        <div class="pager toggle-group">
+                            @for (var page = 0; page < _pages; page++)
+                            {
+                                var index = page;
+                                <button class="toggle-btn @(_page == index ? "active" : "")" @onclick="() => _page = index">
+                                    @(index * PageSize + 1)–@Math.Min((index + 1) * PageSize, _anime.ListedEpisodes)
+                                </button>
+                            }
+                        </div>
+                    }
+
+                    <div class="episode-grid @(_selecting ? "selecting" : "")">
+                        @foreach (var number in Enumerable.Range(_page * PageSize + 1, Math.Min(PageSize, _anime.ListedEpisodes - _page * PageSize)))
+                        {
+                            var released = _anime.IsReleased(number);
+                            <button @key="number"
+                                    class="episode @(number <= _watched ? "watched" : "") @(_selected.Contains(number) ? "selected" : "")"
+                                    disabled="@(!released)"
+                                    title="@(released ? $"Episode {number}" : "Not aired yet")"
+                                    aria-pressed="@(_selecting ? (_selected.Contains(number) ? "true" : "false") : null)"
+                                    @onclick="() => Choose(number)">
+                                <span class="number">@number</span>
+                                <span class="state">@(!released ? "soon" : number == _watched ? "last watched" : number < _watched ? "watched" : "")</span>
+                            </button>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 100;
+
+    private static readonly IReadOnlyList<DropdownItem> TargetOptions =
+    [
+        new("browser", "This browser"),
+        new("external", "Local player"),
+    ];
+
+    private AnimeInfo? _anime;
+    private int _loadedId;
+    private string? _error;
+    private string? _notice;
+    private string _mode = "sub";
+    private string _quality = "best";
+    private int? _watched;
+    private bool _expanded;
+    private bool _selecting;
+    private int? _from;
+    private int? _to;
+    private int _page;
+    private int _pages;
+    private readonly SortedSet<int> _selected = [];
+
+    [Parameter]
+    public int Id { get; set; }
+
+    private IReadOnlyList<DropdownItem> QualityOptions => QualityChoices.For(_quality);
+
+    private int? Resume
+    {
+        get
+        {
+            if (_anime is null || _anime.ReleasedEpisodes == 0) return null;
+            if (_watched is not { } watched) return 1;
+            return Math.Min(watched + 1, _anime.ReleasedEpisodes);
+        }
+    }
+
+    private string? Countdown
+    {
+        get
+        {
+            if (_anime?.NextAiringAt is not { } airing || _anime.NextEpisode is null) return null;
+            var left = airing - DateTimeOffset.UtcNow;
+            if (left <= TimeSpan.Zero) return "now";
+            var relative = left.TotalDays >= 1 ? $"in {left.Days}d {left.Hours}h" : $"in {left.Hours}h {left.Minutes}m";
+            return $"{relative} ({airing.ToLocalTime():ddd d MMM, HH:mm})";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        _mode = Settings.Current.Mode;
+        _quality = Settings.Current.Quality;
+        Library.Changed += OnStateChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id == _loadedId) return;
+        _loadedId = Id;
+        _anime = null;
+        _expanded = false;
+        EndSelection();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        var id = Id;
+        try
+        {
+            var anime = await AniList.GetAsync(id);
+            if (id != Id) return;
+            _anime = anime;
+            if (anime is null)
+            {
+                _error = "AniList does not know this title.";
+                return;
+            }
+
+            ReadWatched();
+            _pages = (anime.ListedEpisodes + PageSize - 1) / PageSize;
+            _page = Math.Clamp((_watched ?? 0) / PageSize, 0, Math.Max(_pages - 1, 0));
+        }
+        catch (YomiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void ReadWatched() => _watched = Library.FindHistory(Id)?.EpisodeNumber;
+
+    private void SetTarget(string target) => Settings.Update(settings => settings with { PlayTarget = target });
+
+    private void Choose(int number)
+    {
+        if (!_selecting)
+        {
+            Start([number]);
+        }
+        else if (!_selected.Remove(number))
+        {
+            _selected.Add(number);
+        }
+    }
+
+    private void Start(IReadOnlyList<int> episodes)
+    {
+        // The browser player takes the quality from settings, so remember the choice made here.
+        if (Settings.Current.Quality != _quality || Settings.Current.Mode != _mode)
+        {
+            Settings.Update(settings => settings with { Quality = _quality, Mode = _mode });
+        }
+
+        Play.Play(_anime!, episodes, _mode);
+    }
+
+    private void PlaySelected()
+    {
+        var episodes = _selected.ToList();
+        EndSelection();
+        Start(episodes);
+    }
+
+    private void DownloadSelected()
+    {
+        var added = Play.Download(_anime!, _selected.ToList(), _mode, _quality);
+        _notice = added == 0 ? "Those episodes are already queued." : $"Queued {added} episode{(added == 1 ? "" : "s")} for download.";
+        EndSelection();
+    }
+
+    private void SelectAll() => _selected.UnionWith(Enumerable.Range(1, _anime!.ReleasedEpisodes));
+
+    private void SelectRange()
+    {
+        if (_from is not { } from || _to is not { } to) return;
+        var low = Math.Max(Math.Min(from, to), 1);
+        var high = Math.Min(Math.Max(from, to), _anime!.ReleasedEpisodes);
+        for (var number = low; number <= high; number++) _selected.Add(number);
+    }
+
+    private void EndSelection()
+    {
+        _selecting = false;
+        _selected.Clear();
+        _from = _to = null;
+    }
+
+    private void OnStateChanged() => InvokeAsync(() =>
+    {
+        ReadWatched();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Library.Changed -= OnStateChanged;
+}

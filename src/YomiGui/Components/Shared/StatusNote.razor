@@ -1,0 +1,39 @@
+@if (!string.IsNullOrEmpty(Message))
+{
+    <div class="note @Kind" role="@(Kind == "error" ? "alert" : "status")">
+        <div class="note-left">
+            <span class="note-icon"><YomiIcon Name="@Icon" /></span>
+            <span>@Message</span>
+        </div>
+        <div class="note-actions">
+            @ChildContent
+            @if (OnClose.HasDelegate)
+            {
+                <button type="button" class="note-close" @onclick="OnClose" aria-label="Dismiss"><YomiIcon Name="close" /></button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>"success", "error", "warn" or "info".</summary>
+    [Parameter]
+    public string Kind { get; set; } = "info";
+
+    [Parameter]
+    public string? Message { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string Icon => Kind switch
+    {
+        "success" => "check",
+        "error" => "error",
+        "warn" => "warning",
+        _ => "info",
+    };
+}

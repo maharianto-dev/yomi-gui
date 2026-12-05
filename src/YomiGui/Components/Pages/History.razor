@@ -1,0 +1,146 @@
+@page "/history"
+@implements IDisposable
+@inject LibraryStore Library
+@inject SettingsStore Settings
+@inject AniListClient AniList
+@inject PlayCoordinator Play
+
+<PageTitle>History · Yomi</PageTitle>
+
+<div class="tab-content">
+    <div class="header">
+        <h1>Watch History</h1>
+        <p>Pick up where you left off</p>
+    </div>
+
+    <div class="page-body">
+        <section class="glass-card">
+            <div class="section-head">
+                <h2 class="section-title">@_entries.Count series</h2>
+                @if (_entries.Count > 0)
+                {
+                    @if (_confirmClear)
+                    {
+                        <div class="confirm-group">
+                            <span class="confirm-text">Delete the whole history?</span>
+                            <button class="action-btn danger" @onclick="ClearAll">Confirm</button>
+                            <button class="action-btn quiet" @onclick="() => _confirmClear = false">Cancel</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="action-btn danger" @onclick="() => _confirmClear = true">Clear All</button>
+                    }
+                }
+            </div>
+
+            <StatusNote Kind="warn" Message="@_error" OnClose="() => _error = null" />
+
+            @if (_entries.Count == 0)
+            {
+                <div class="empty-state">No history yet.</div>
+            }
+            else
+            {
+                <div class="list">
+                    @foreach (var entry in _entries)
+                    {
+                        var anime = entry.AniListId is { } id ? _info.GetValueOrDefault(id) : null;
+                        var next = anime is not null && entry.EpisodeNumber is { } watched && watched < anime.ReleasedEpisodes ? watched + 1 : (int?)null;
+                        <div class="list-row" @key="entry.AnimeId">
+                            <img class="thumb" src="@(anime?.CoverUrl ?? "images/empty_cover.svg")" alt="" loading="lazy" />
+                            <div class="list-main">
+                                @if (anime is not null)
+                                {
+                                    <a class="list-title" href="anime/@anime.Id">@entry.Title</a>
+                                }
+                                else
+                                {
+                                    <span class="list-title">@entry.Title</span>
+                                }
+                                <span class="list-meta">
+                                    Last watched: episode @entry.Episode
+                                    @if (anime is not null)
+                                    {
+                                        <text> of @anime.ListedEpisodes</text>
+                                    }
+                                </span>
+                                @if (anime is { ListedEpisodes: > 0 } && entry.EpisodeNumber is { } progress)
+                                {
+                                    <div class="progress-bar narrow"><div class="progress-fill" style="width: @(Math.Min(100, progress * 100 / anime.ListedEpisodes))%"></div></div>
+                                }
+                            </div>
+                            @if (anime is not null && next is { } number)
+                            {
+                                <button class="action-btn" @onclick="() => Play.Play(anime, [number], Settings.Current.Mode)"><YomiIcon Name="play" /> Episode @number</button>
+                            }
+                            else if (anime is not null && entry.EpisodeNumber is { } last)
+                            {
+                                <button class="action-btn outline" @onclick="() => Play.Play(anime, [last], Settings.Current.Mode)"><YomiIcon Name="replay" /> Replay</button>
+                            }
+                            <button class="icon-button" title="Remove from history" aria-label="Remove @entry.Title from history" @onclick="() => Library.Remove(entry.AnimeId)"><YomiIcon Name="close" /></button>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="glass-card">
+            <div class="section-head">
+                <h2 class="section-title">Playback Log</h2>
+                <button class="action-btn outline" @onclick="LoadLog">@(_log is null ? "Show Log" : "Refresh")</button>
+            </div>
+            @if (_log is not null)
+            {
+                <pre class="log code">@_log</pre>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<HistoryEntry> _entries = [];
+    private IReadOnlyDictionary<int, AnimeInfo> _info = new Dictionary<int, AnimeInfo>();
+    private bool _confirmClear;
+    private string? _error;
+    private string? _log;
+
+    protected override void OnInitialized()
+    {
+        Library.Changed += OnStateChanged;
+        Read();
+    }
+
+    protected override Task OnInitializedAsync() => LoadInfoAsync();
+
+    private void Read() => _entries = Library.ReadHistory().Reverse().ToList();
+
+    private async Task LoadInfoAsync()
+    {
+        try
+        {
+            _info = await AniList.ByIdsAsync(_entries.Select(entry => entry.AniListId).OfType<int>());
+        }
+        catch (YomiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void ClearAll()
+    {
+        _confirmClear = false;
+        Library.Clear();
+    }
+
+    private void LoadLog() => _log = Library.ReadLog();
+
+    private void OnStateChanged() => InvokeAsync(async () =>
+    {
+        Read();
+        await LoadInfoAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Library.Changed -= OnStateChanged;
+}

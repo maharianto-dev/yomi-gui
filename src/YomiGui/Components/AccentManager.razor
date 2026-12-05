@@ -1,0 +1,51 @@
+@using System.Globalization
+@implements IDisposable
+@inject SettingsStore Settings
+
+<style>
+    :root {
+        --accent-base: @_palette.Base;
+        --accent-bright: @_palette.Bright;
+        --accent-dark: @_palette.Dark;
+        --accent-hover: @_palette.Hover;
+        --accent-glow: @_palette.Glow;
+        --accent-subtle: @_palette.Subtle;
+        --accent-text: @_palette.Text;
+        --accent-rgb: @_palette.Rgb;
+        --general-text: @ColorTheme.Sanitize(_theme.TextColor, "#888888");
+        --card-bg-rgb: @ColorTheme.ToRgb(_theme.CardColor);
+        --card-opacity: @Number(_theme.CardOpacity);
+        --card-blur: @(Number(_theme.CardBlur))px;
+        --left-opacity: @Number(_theme.SidebarOpacity);
+        --left-blur: @(Number(_theme.SidebarBlur))px;
+        --right-opacity: @Number(_theme.ContentOpacity);
+        --right-blur: @(Number(_theme.ContentBlur))px;
+    }
+</style>
+
+@code {
+    private ThemeSettings _theme = new();
+    private AccentPalette _palette = ColorTheme.Generate(ColorTheme.Gold, false);
+
+    protected override void OnInitialized()
+    {
+        Load();
+        Settings.Changed += OnChanged;
+    }
+
+    private void Load()
+    {
+        _theme = Settings.Current.Theme;
+        _palette = ColorTheme.Generate(_theme.Accent, _theme.AccentTextWhite);
+    }
+
+    private void OnChanged() => InvokeAsync(() =>
+    {
+        Load();
+        StateHasChanged();
+    });
+
+    private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    public void Dispose() => Settings.Changed -= OnChanged;
+}

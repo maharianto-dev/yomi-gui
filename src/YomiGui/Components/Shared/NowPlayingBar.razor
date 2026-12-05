@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject ExternalPlayerService Player
+
+@if (Player.Current is { } playback)
+{
+    <div class="now-playing @playback.State.ToString().ToLowerInvariant()" role="status">
+        <span class="dot @(playback.IsActive ? "live" : "")"></span>
+        <div class="info">
+            <span class="title">@playback.Episode.Label</span>
+            <span class="message">
+                @playback.Message
+                @if (playback.Remaining > 0)
+                {
+                    <text> · @playback.Remaining more queued</text>
+                }
+            </span>
+        </div>
+        @if (playback.IsActive)
+        {
+            <button class="action-btn quiet" @onclick="Player.Stop">Stop</button>
+        }
+        else
+        {
+            <button class="icon-button" @onclick="Player.Dismiss" aria-label="Dismiss"><YomiIcon Name="close" /></button>
+        }
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Player.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Player.Changed -= OnChanged;
+}
