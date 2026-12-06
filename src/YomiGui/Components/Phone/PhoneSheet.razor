@@ -1,0 +1,41 @@
+@* A panel that rises from the bottom edge, where a thumb already is. *@
+@if (Open)
+{
+    <div class="m-sheet-backdrop" @onclick="OnClose">
+        <div class="m-sheet" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="_panel"
+             @onclick:stopPropagation="true" @onkeydown="Key">
+            <span class="m-grip" aria-hidden="true"></span>
+            <div class="m-sheet-head">
+                <h2>@Title</h2>
+                <button type="button" class="m-icon m-hit" aria-label="Close" @onclick="OnClose"><YomiIcon Name="close" /></button>
+            </div>
+            <div class="m-sheet-body">@ChildContent</div>
+        </div>
+    </div>
+}
+
+@code {
+    private ElementReference _panel;
+    private bool _wasOpen;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var opened = Open && !_wasOpen;
+        _wasOpen = Open;
+        if (opened) await _panel.FocusAsync(preventScroll: true);
+    }
+
+    private Task Key(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

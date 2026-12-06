@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.DataProtection;
 using YomiGui.Services;
 using YomiGui.Services.Provider;
+using YomiGui.Services.SignIn;
 using YomiGui.Services.Streaming;
 
 var options = LaunchOptions.Parse(args);
@@ -50,6 +51,7 @@ builder.Services.AddAntiforgery(options => options.Cookie.Name = "yomi-gui.antif
 // The keys are protected by the folder's permissions; the notice about that is not actionable.
 builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager", LogLevel.Error);
 
+builder.Services.AddYomiSignIn();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(paths);
 builder.Services.AddSingleton<InstanceControl>();
@@ -98,11 +100,13 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 
+app.UseYomiSignIn();
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapYomiEndpoints();
+app.MapYomiSignIn();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

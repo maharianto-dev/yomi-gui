@@ -1,0 +1,141 @@
+@implements IDisposable
+@inject AniListClient AniList
+@inject IJSRuntime JS
+
+@if (IsPhone)
+{
+    <section class="m-section">
+        <div class="m-section-head">
+            <h2>@Title</h2>
+            @if (_view.Season is not null)
+            {
+                <span class="m-sub">@_view.Season.Label</span>
+            }
+            <a class="m-hit" href="anime?view=@_view.Key&sort=@_sort.Key">See all</a>
+        </div>
+        @if (_page?.Warning is not null || _error is not null)
+        {
+            <div class="m-inset">
+                <StatusNote Kind="warn" Message="@_page?.Warning" />
+                <StatusNote Kind="error" Message="@_error">
+                    <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
+                </StatusNote>
+            </div>
+        }
+        @if (_page is null && _error is null)
+        {
+            <Loader Text="Asking AniList..." />
+        }
+        else if (_page is { Items.Count: 0 })
+        {
+            <div class="m-empty">Nothing is listed here yet.</div>
+        }
+        else if (_page is not null)
+        {
+            <div class="m-strip">
+                @for (var index = 0; index < _page.Items.Count; index++)
+                {
+                    var anime = _page.Items[index];
+                    <PhonePoster @key="anime.Id" Anime="anime" Rank="index + 1" />
+                }
+            </div>
+        }
+    </section>
+}
+else
+{
+<section class="glass-card">
+    <div class="section-head">
+        <h2 class="section-title">@Title</h2>
+        <div class="row">
+            @if (_page is { Items.Count: > 0 })
+            {
+                <button type="button" class="icon-button" aria-label="Scroll @Title back" @onclick="() => ScrollAsync(-1)"><YomiIcon Name="previous" /></button>
+                <button type="button" class="icon-button" aria-label="Scroll @Title forward" @onclick="() => ScrollAsync(1)"><YomiIcon Name="play" /></button>
+            }
+            <a class="action-btn outline" href="anime?view=@_view.Key&sort=@_sort.Key">See All</a>
+        </div>
+    </div>
+
+    @if (_view.Season is not null)
+    {
+        <p class="section-desc">@_view.Season.Label, by @_sort.Label.ToLowerInvariant()</p>
+    }
+
+    <StatusNote Kind="warn" Message="@_page?.Warning" />
+    <StatusNote Kind="error" Message="@_error">
+        <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
+    </StatusNote>
+
+    @if (_page is null && _error is null)
+    {
+        <Loader Text="Asking AniList..." />
+    }
+    else if (_page is { Items.Count: 0 })
+    {
+        <div class="empty-state">Nothing is listed here yet.</div>
+    }
+    else if (_page is not null)
+    {
+        <div class="shelf" @ref="_strip">
+            @for (var index = 0; index < _page.Items.Count; index++)
+            {
+                var anime = _page.Items[index];
+                <PosterCard @key="anime.Id" Anime="anime" Rank="index + 1" />
+            }
+        </div>
+    }
+</section>
+}
+
+@code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
+    private readonly CancellationTokenSource _request = new();
+    private RankingView _view = default!;
+    private RankingSort _sort = default!;
+    private RankingPage? _page;
+    private string? _error;
+    private ElementReference _strip;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string View { get; set; } = RankingView.Current;
+
+    [Parameter, EditorRequired]
+    public string Sort { get; set; } = "popularity";
+
+    protected override Task OnInitializedAsync()
+    {
+        _view = RankingView.Find(View, DateOnly.FromDateTime(DateTime.Today));
+        _sort = RankingSort.Find(Sort) ?? RankingSort.All[0];
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            _page = await AniList.RankingAsync(_view, _sort, 1, cancellationToken: _request.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (YomiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task ScrollAsync(int direction) => await JS.InvokeVoidAsync("yomi.scrollRow", _strip, direction);
+
+    public void Dispose()
+    {
+        _request.Cancel();
+        _request.Dispose();
+    }
+}

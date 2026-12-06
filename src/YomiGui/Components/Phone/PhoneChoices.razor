@@ -1,0 +1,51 @@
+@* One choice out of several, in a sheet. A label of the form "Name · note" shows the note underneath. *@
+<PhoneSheet Title="@Title" Open="Open" OnClose="OnClose">
+    @foreach (var item in Items)
+    {
+        var parts = item.Label.Split(" · ", 2);
+        var chosen = item.Value == Value;
+        <button type="button" class="m-choice @(chosen ? "active" : "")" aria-pressed="@(chosen ? "true" : "false")" @onclick="() => PickAsync(item.Value)">
+            <span class="m-choice-text">
+                <strong>@parts[0]</strong>
+                @if (parts.Length > 1)
+                {
+                    <span>@parts[1]</span>
+                }
+            </span>
+            @if (chosen)
+            {
+                <YomiIcon Name="check" />
+            }
+        </button>
+    }
+    @ChildContent
+</PhoneSheet>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DropdownItem> Items { get; set; } = [];
+
+    [Parameter]
+    public string Value { get; set; } = "";
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private async Task PickAsync(string value)
+    {
+        await OnClose.InvokeAsync();
+        await ValueChanged.InvokeAsync(value);
+    }
+}

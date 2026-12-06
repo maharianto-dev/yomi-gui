@@ -1,0 +1,22 @@
+<a class="m-poster" href="anime/@Anime.Id">
+    <span class="m-poster-art">
+        <img src="@(Anime.CoverUrl ?? "images/empty_cover.svg")" alt="" loading="lazy" />
+        @if (Rank is not null)
+        {
+            <span class="m-badge rank">#@Rank</span>
+        }
+        @if (Anime.Score is > 0)
+        {
+            <span class="m-badge score">★ @Anime.Score</span>
+        }
+    </span>
+    <span class="m-poster-title">@Anime.Title</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public AnimeInfo Anime { get; set; } = default!;
+
+    [Parameter]
+    public int? Rank { get; set; }
+}

@@ -1,0 +1,102 @@
+@using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+@inject SettingsStore Settings
+@inject WallpaperStore Wallpapers
+
+<div class="sliders">
+    @foreach (var panel in Panels)
+    {
+        <div class="config-group">
+            <h3>@panel.Name</h3>
+            <label>
+                <span class="field-label">Opacity · @Percent(panel.Opacity(Theme))</span>
+                <input type="range" min="0" max="1" step="0.05" value="@Number(panel.Opacity(Theme))" @onchange="e => SaveTheme(t => panel.SetOpacity(t, Parse(e)))" />
+            </label>
+            <label>
+                <span class="field-label">Blur · @Number(panel.Blur(Theme))px</span>
+                <input type="range" min="0" max="30" step="1" value="@Number(panel.Blur(Theme))" @onchange="e => SaveTheme(t => panel.SetBlur(t, Parse(e)))" />
+            </label>
+        </div>
+    }
+</div>
+
+<hr />
+
+<span class="field-label">Section wallpapers (JPG, PNG or WebP). Lower the panel opacity to let them show.</span>
+<StatusNote Kind="error" Message="@_wallpaperError" OnClose="() => _wallpaperError = null" />
+<div class="wallpapers">
+    @foreach (var section in WallpaperStore.Sections)
+    {
+        var url = Wallpapers.Url(section);
+        <div class="bg-item" @key="section">
+            <label class="bg-pick" title="Choose a wallpaper">
+                @if (url is null)
+                {
+                    <span class="bg-preview empty">＋</span>
+                }
+                else
+                {
+                    <img class="bg-preview" src="@url" alt="" />
+                }
+                <span class="tab-name">@section</span>
+                <InputFile class="bg-file" accept="image/jpeg,image/png,image/webp" OnChange="e => SetWallpaperAsync(section, e)" />
+            </label>
+            @if (url is not null)
+            {
+                <button class="icon-button" aria-label="Remove @section wallpaper" @onclick="() => Remove(section)"><YomiIcon Name="close" /></button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly Panel[] Panels =
+    [
+        new("Sidebar", t => t.SidebarOpacity, (t, v) => t with { SidebarOpacity = v }, t => t.SidebarBlur, (t, v) => t with { SidebarBlur = v }),
+        new("Content", t => t.ContentOpacity, (t, v) => t with { ContentOpacity = v }, t => t.ContentBlur, (t, v) => t with { ContentBlur = v }),
+        new("Cards", t => t.CardOpacity, (t, v) => t with { CardOpacity = v }, t => t.CardBlur, (t, v) => t with { CardBlur = v }),
+    ];
+
+    private string? _wallpaperError;
+
+    private ThemeSettings Theme => Settings.Current.Theme;
+
+    // Resetting the appearance happens on the page around these panels.
+    protected override void OnInitialized() => Settings.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Settings.Changed -= OnChanged;
+
+    private static double Parse(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0;
+
+    private static string Number(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Percent(double value) => $"{Math.Round(value * 100)}%";
+
+    private void SaveTheme(Func<ThemeSettings, ThemeSettings> change) => Settings.UpdateTheme(change);
+
+    private void Remove(string section) => Wallpapers.Remove(section);
+
+    private async Task SetWallpaperAsync(string section, InputFileChangeEventArgs e)
+    {
+        _wallpaperError = null;
+        try
+        {
+            await using var content = e.File.OpenReadStream(WallpaperStore.MaxBytes);
+            await Wallpapers.SaveAsync(section, content, e.File.ContentType);
+        }
+        catch (Exception ex) when (ex is YomiException or IOException or UnauthorizedAccessException)
+        {
+            _wallpaperError = ex is IOException ? "That image is too large (12 MB at most) or could not be saved." : ex.Message;
+        }
+    }
+
+    private sealed record Panel(
+        string Name,
+        Func<ThemeSettings, double> Opacity,
+        Func<ThemeSettings, double, ThemeSettings> SetOpacity,
+        Func<ThemeSettings, double> Blur,
+        Func<ThemeSettings, double, ThemeSettings> SetBlur);
+}

@@ -7,6 +7,68 @@
 
 <PageTitle>History · Yomi</PageTitle>
 
+@if (IsPhone)
+{
+    <div class="m-page">
+        <PhoneLibraryHead Section="history" />
+        <div class="m-body">
+            <StatusNote Kind="warn" Message="@_error" OnClose="() => _error = null" />
+            @if (_entries.Count == 0)
+            {
+                <div class="m-empty">No history yet.</div>
+            }
+            else
+            {
+                @foreach (var entry in _entries)
+                {
+                    var anime = entry.AniListId is { } id ? _info.GetValueOrDefault(id) : null;
+                    var next = anime is not null && entry.EpisodeNumber is { } watched && watched < anime.ReleasedEpisodes ? watched + 1 : (int?)null;
+                    <article class="m-item" @key="entry.AnimeId">
+                        <img class="m-thumb small" src="@(anime?.CoverUrl ?? "images/empty_cover.svg")" alt="" loading="lazy" />
+                        <a class="m-item-main" href="@(anime is null ? "history" : $"anime/{anime.Id}")">
+                            <span class="m-item-title">@entry.Title</span>
+                            <span class="m-item-accent">Last watched: episode @entry.Episode</span>
+                        </a>
+                        @if (anime is not null && next is { } number)
+                        {
+                            <button type="button" class="m-icon solid m-hit" aria-label="Play episode @number" @onclick="() => Play.Play(anime, [number], Settings.Current.Mode)"><YomiIcon Name="play" /></button>
+                        }
+                        else if (anime is not null && entry.EpisodeNumber is { } last)
+                        {
+                            <button type="button" class="m-icon solid m-hit" aria-label="Replay episode @last" @onclick="() => Play.Play(anime, [last], Settings.Current.Mode)"><YomiIcon Name="replay" /></button>
+                        }
+                        <button type="button" class="m-icon" aria-label="More for @entry.Title" @onclick="() => _menu = entry"><YomiIcon Name="more" /></button>
+                    </article>
+                }
+
+                @if (_confirmClear)
+                {
+                    <p class="m-muted">Delete the whole history?</p>
+                    <div class="m-pair">
+                        <button type="button" class="m-btn quiet" @onclick="() => _confirmClear = false">Cancel</button>
+                        <button type="button" class="m-btn danger" @onclick="ClearAll">Delete</button>
+                    </div>
+                }
+                else
+                {
+                    <button type="button" class="m-btn danger" @onclick="() => _confirmClear = true">Clear history</button>
+                }
+            }
+
+            <button type="button" class="m-btn quiet" @onclick="LoadLog">@(_log is null ? "Show playback log" : "Refresh log")</button>
+            @if (_log is not null)
+            {
+                <pre class="m-card padded m-log code">@_log</pre>
+            }
+        </div>
+
+        <PhoneSheet Title="@(_menu?.Title ?? "")" Open="_menu is not null" OnClose="() => _menu = null">
+            <button type="button" class="m-btn danger" @onclick="RemoveChosen">Remove from history</button>
+        </PhoneSheet>
+    </div>
+}
+else
+{
 <div class="tab-content">
     <div class="header">
         <h1>Watch History</h1>
@@ -97,11 +159,16 @@
         </section>
     </div>
 </div>
+}
 
 @code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
     private IReadOnlyList<HistoryEntry> _entries = [];
     private IReadOnlyDictionary<int, AnimeInfo> _info = new Dictionary<int, AnimeInfo>();
     private bool _confirmClear;
+    private HistoryEntry? _menu;
     private string? _error;
     private string? _log;
 
@@ -131,6 +198,12 @@
     {
         _confirmClear = false;
         Library.Clear();
+    }
+
+    private void RemoveChosen()
+    {
+        if (_menu is { } entry) Library.Remove(entry.AnimeId);
+        _menu = null;
     }
 
     private void LoadLog() => _log = Library.ReadLog();

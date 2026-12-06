@@ -5,6 +5,67 @@
 
 <PageTitle>Downloads · Yomi</PageTitle>
 
+@if (IsPhone)
+{
+    <div class="m-page">
+        <PhoneLibraryHead Section="downloads" />
+        <div class="m-body">
+            <p class="m-muted">Files are saved on the computer running Yomi, in <span class="code">@Settings.DownloadFolder</span>.</p>
+            @if (_jobs.Count == 0)
+            {
+                <div class="m-empty">Nothing queued. Pick episodes on a title's page and press Download.</div>
+            }
+            else
+            {
+                @foreach (var job in _jobs.AsEnumerable().Reverse())
+                {
+                    <article class="m-card padded" @key="job.Id">
+                        <div class="m-toolbar">
+                            <span class="m-item-main">
+                                <span class="m-item-title">@job.Episode.Label</span>
+                                <span class="m-item-meta">@(job.Options.Mode == "dub" ? "Dub" : "Sub") · @QualityChoices.Label(job.Options.Quality) · @job.Detail</span>
+                            </span>
+                            @if (job.IsActive)
+                            {
+                                <button type="button" class="m-btn small danger m-hit" @onclick="() => Manager.Cancel(job.Id)">Stop</button>
+                            }
+                            else if (job.State != DownloadState.Completed)
+                            {
+                                <button type="button" class="m-btn small outline m-hit" @onclick="() => Manager.Retry(job.Id)">Retry</button>
+                            }
+                            else
+                            {
+                                <span class="pill ready">Completed</span>
+                            }
+                        </div>
+                        @if (job.State == DownloadState.Running)
+                        {
+                            <div class="m-progress">
+                                <div class="progress-bar">
+                                    @if (job.Percent is { } percent)
+                                    {
+                                        <div class="progress-fill" style="width: @percent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                    }
+                                    else
+                                    {
+                                        <div class="progress-fill indeterminate"></div>
+                                    }
+                                </div>
+                                @if (job.Percent is { } value)
+                                {
+                                    <span>@($"{value:0}%")</span>
+                                }
+                            </div>
+                        }
+                    </article>
+                }
+                <button type="button" class="m-btn quiet" @onclick="Manager.ClearFinished" disabled="@(!_jobs.Any(job => !job.IsActive))">Clear finished</button>
+            }
+        </div>
+    </div>
+}
+else
+{
 <div class="tab-content">
     <div class="header">
         <h1>Downloads</h1>
@@ -66,8 +127,12 @@
         </section>
     </div>
 </div>
+}
 
 @code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
     private IReadOnlyList<DownloadJob> _jobs = [];
     private string? _notice;
 

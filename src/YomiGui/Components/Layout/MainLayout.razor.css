@@ -233,3 +233,7 @@
     .backstage-link-container { position: static; transform: none; margin-top: 6px; z-index: 2; }
     .right-container { height: auto; min-height: 0; }
 }
+
+/* The phone layout stacks the page above its tab bar, whatever the width (a phone on its side included). */
+.home-container.is-phone { flex-direction: column; }
+.home-container.is-phone .right-container { height: auto; min-height: 0; z-index: auto; }

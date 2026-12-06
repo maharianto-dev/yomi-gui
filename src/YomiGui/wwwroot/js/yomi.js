@@ -170,3 +170,59 @@ window.yomi = (() => {
         }
     };
 })();
+
+// A picture that does not exist is swapped for its second address, then hidden. YouTube answers for a missing
+// frame with a tiny placeholder instead of an error, so very small pictures count as missing too.
+(() => {
+    function check(event, failed) {
+        const image = event.target;
+        if (!(image instanceof HTMLImageElement) || !image.hasAttribute("data-picture")) return;
+        if (!failed && image.naturalWidth > 120) return;
+        const fallback = image.getAttribute("data-fallback");
+        if (fallback && image.getAttribute("src") !== fallback) {
+            image.setAttribute("src", fallback);
+        } else {
+            image.closest(".picture")?.classList.add("missing");
+        }
+    }
+
+    document.addEventListener("load", event => check(event, false), true);
+    document.addEventListener("error", event => check(event, true), true);
+
+    window.yomi.scrollRow = (row, direction) => row?.scrollBy({ left: direction * row.clientWidth * 0.9, behavior: "smooth" });
+
+    window.yomi.openDialog = dialog => {
+        if (!dialog || dialog.open) return;
+        // A click beside the picture closes the viewer.
+        dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+        dialog.showModal();
+    };
+
+    window.yomi.closeDialog = dialog => dialog?.close();
+})();
+
+// Which layout to draw. A phone turned on its side is wider than the breakpoint but is still a phone.
+(() => {
+    const query = window.matchMedia("(max-width: 760px), (max-height: 500px) and (pointer: coarse)");
+    let listener;
+
+    function unwatch() {
+        if (listener) query.removeEventListener("change", listener);
+        listener = undefined;
+    }
+
+    window.yomi.phone = {
+        watch(host) {
+            unwatch();
+            listener = event => host.invokeMethodAsync("OnPhoneChanged", event.matches).catch(() => { });
+            query.addEventListener("change", listener);
+            return query.matches;
+        },
+        unwatch
+    };
+
+    window.yomi.back = fallback => {
+        if (window.history.length > 1) window.history.back();
+        else window.location.assign(fallback);
+    };
+})();

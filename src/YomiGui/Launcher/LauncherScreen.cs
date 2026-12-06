@@ -16,6 +16,8 @@ public sealed record LauncherState
     public int Problems { get; init; }
     public bool ShowLog { get; init; }
     public bool OpensBrowser { get; init; }
+    public bool PasswordSet { get; init; }
+    public bool PasswordReset { get; init; }
     public string? Notice { get; init; }
     public string Accent { get; init; } = ColorTheme.Gold;
 }
@@ -61,6 +63,7 @@ public sealed class LauncherScreen(bool color)
             Paint("● ", Green) + Paint(TerminalText.Fit("Running", inner - 16), White, bold: true)
                 + Paint($"up {(int)state.Uptime.TotalHours:00}:{state.Uptime:mm\\:ss}".PadLeft(14), Grey),
             Row("Address", state.Address, accent, inner),
+            Row("Sign-in", state.PasswordSet ? "Password set" : state.PasswordReset ? "Reset: press O to choose a new password" : "Off, this computer only", White, inner),
             Row("History", state.History, White, inner),
             Row("Saves to", state.DownloadFolder, White, inner),
             Row("Data", state.DataFolder, Grey, inner),
@@ -85,6 +88,7 @@ public sealed class LauncherScreen(bool color)
             ("L", state.Problems > 0 ? $"Log ({state.Problems})" : "Log"),
             ("A", $"Open at start: {(state.OpensBrowser ? "on" : "off")}"),
         };
+        if (state.PasswordSet) keys.Add(("R", "Reset password"));
         if (state.Playback is { IsActive: true }) keys.Add(("S", "Stop player"));
         keys.Add(("Q", "Quit"));
         lines.AddRange(KeyRows(keys, inner + 4, accent));

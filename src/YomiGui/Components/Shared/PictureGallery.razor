@@ -1,0 +1,75 @@
+@inject IJSRuntime JS
+
+<section class="glass-card">
+    <h2 class="section-title">Pictures</h2>
+    <p class="section-desc">Trailer frames and early episode screenshots show the animation; banner and cover are promotional art.</p>
+
+    <StatusNote Kind="warn" Message="@Note" />
+
+    @if (Loading)
+    {
+        <Loader Text="Looking for pictures..." />
+    }
+    else if (Items.Count == 0)
+    {
+        <div class="empty-state">No pictures are listed for this title.</div>
+    }
+    else
+    {
+        <div class="gallery">
+            @for (var index = 0; index < Items.Count; index++)
+            {
+                var picture = Items[index];
+                var at = index;
+                <button type="button" class="picture" @key="picture.Url" @onclick="() => OpenAsync(at)">
+                    <img src="@picture.Url" data-picture data-fallback="@picture.Fallback" referrerpolicy="no-referrer" loading="lazy" alt="" />
+                    <span class="caption" title="@picture.Label">@picture.Label</span>
+                </button>
+            }
+        </div>
+    }
+</section>
+
+<dialog class="lightbox" aria-label="Picture viewer" @ref="_dialog" @onkeydown="OnKeyDown">
+    @if (_index < Items.Count)
+    {
+        var shown = Items[_index];
+        <img @key="shown.Url" src="@shown.Url" data-picture data-fallback="@shown.Fallback" referrerpolicy="no-referrer" alt="@shown.Label" />
+        <div class="lightbox-bar">
+            <button type="button" class="icon-button" aria-label="Previous picture" @onclick="() => Step(-1)"><YomiIcon Name="previous" /></button>
+            <span>@shown.Label · @(_index + 1) of @Items.Count</span>
+            <button type="button" class="icon-button" aria-label="Next picture" @onclick="() => Step(1)"><YomiIcon Name="play" /></button>
+            <button type="button" class="icon-button" aria-label="Close" @onclick="CloseAsync"><YomiIcon Name="close" /></button>
+        </div>
+    }
+</dialog>
+
+@code {
+    private ElementReference _dialog;
+    private int _index;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Picture> Items { get; set; } = [];
+
+    [Parameter]
+    public bool Loading { get; set; }
+
+    [Parameter]
+    public string? Note { get; set; }
+
+    private async Task OpenAsync(int index)
+    {
+        _index = index;
+        await JS.InvokeVoidAsync("yomi.openDialog", _dialog);
+    }
+
+    private async Task CloseAsync() => await JS.InvokeVoidAsync("yomi.closeDialog", _dialog);
+
+    private void Step(int offset) => _index = (_index + offset + Items.Count) % Math.Max(Items.Count, 1);
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowLeft") Step(-1);
+        else if (e.Key == "ArrowRight") Step(1);
+    }
+}

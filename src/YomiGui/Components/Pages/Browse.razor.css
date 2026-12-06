@@ -1,0 +1,19 @@
+.views { margin-bottom: 1.5rem; }
+
+.pages {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.75rem;
+}
+
+.current {
+    display: inline-flex;
+    align-items: center;
+    cursor: default;
+    color: #ccc;
+}
+
+/* On phones the six rankings become an even grid. */
+@media (max-width: 760px) {
+    .views .toggle-group { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; }
+}

@@ -1,10 +1,127 @@
 @page "/settings"
 @inject SettingsStore Settings
 @inject LibraryStore Library
-@inject WallpaperStore Wallpapers
 
 <PageTitle>Settings · Yomi</PageTitle>
 
+@if (IsPhone)
+{
+    <div class="m-page">
+        <header class="m-head">
+            <h1>Settings</h1>
+        </header>
+
+        <div class="m-body m-settings">
+            <section class="m-section">
+                <h2 class="m-label">Playback</h2>
+                <div class="m-card rows">
+                    <div class="m-line">
+                        Audio
+                        <div class="m-segment" role="group" aria-label="Audio">
+                            <button type="button" class="m-hit @Active(Current.Mode == "sub")" @onclick='() => Save(s => s with { Mode = "sub" })'>Sub</button>
+                            <button type="button" class="m-hit @Active(Current.Mode == "dub")" @onclick='() => Save(s => s with { Mode = "dub" })'>Dub</button>
+                        </div>
+                    </div>
+                    <div class="m-line">
+                        Play episodes on
+                        <div class="m-segment" role="group" aria-label="Play episodes on">
+                            <button type="button" class="m-hit @Active(Current.PlayTarget == "browser")" @onclick='() => Save(s => s with { PlayTarget = "browser" })'>This phone</button>
+                            <button type="button" class="m-hit @Active(Current.PlayTarget == "external")" @onclick='() => Save(s => s with { PlayTarget = "external" })'>Yomi PC</button>
+                        </div>
+                    </div>
+                    <PhoneRow Label="Quality" Value="@QualityChoices.Label(Current.Quality)" OnClick='() => _sheet = "quality"' />
+                    <PhoneRow Label="Subtitles" Value="@SubtitleName" OnClick='() => _sheet = "subtitles"' />
+                    <label class="m-line">
+                        Play the next episode automatically
+                        <input type="checkbox" checked="@Current.AutoNext" @onchange="e => Save(s => s with { AutoNext = e.Value is true })" />
+                    </label>
+                </div>
+            </section>
+
+            <section class="m-section">
+                <h2 class="m-label">Sign-in</h2>
+                <SignInSettings />
+            </section>
+
+            <section class="m-section">
+                <h2 class="m-label">Appearance</h2>
+                <div class="m-card rows">
+                    <div class="m-swatches" role="group" aria-label="Accent colour">
+                        @foreach (var (hex, name) in Accents)
+                        {
+                            <button type="button" class="m-swatch @Active(Theme.Accent == hex)" aria-label="@name" aria-pressed="@(Theme.Accent == hex ? "true" : "false")" @onclick="() => SaveTheme(t => t with { Accent = hex })"><span style="background: @hex"></span></button>
+                        }
+                        <span class="m-colour"><input type="color" aria-label="Custom accent colour" value="@Theme.Accent" @onchange="e => SaveTheme(t => t with { Accent = ColorTheme.Sanitize(Text(e), t.Accent) })" /></span>
+                    </div>
+                    <div class="m-line">
+                        Text on accent
+                        <div class="m-segment" role="group" aria-label="Text on accent">
+                            <button type="button" class="m-hit @Active(!Theme.AccentTextWhite)" @onclick="() => SaveTheme(t => t with { AccentTextWhite = false })">Black</button>
+                            <button type="button" class="m-hit @Active(Theme.AccentTextWhite)" @onclick="() => SaveTheme(t => t with { AccentTextWhite = true })">White</button>
+                        </div>
+                    </div>
+                    <div class="m-line">
+                        Text and card colour
+                        <span class="m-colour">
+                            <input type="color" aria-label="Text colour" value="@Theme.TextColor" @onchange="e => SaveTheme(t => t with { TextColor = ColorTheme.Sanitize(Text(e), t.TextColor) })" />
+                            <input type="color" aria-label="Card colour" value="@Theme.CardColor" @onchange="e => SaveTheme(t => t with { CardColor = ColorTheme.Sanitize(Text(e), t.CardColor) })" />
+                        </span>
+                    </div>
+                    <PhoneRow Label="Panels and wallpapers" Value="@(_panels ? "Hide" : "")" OnClick="() => _panels = !_panels" />
+                    <PhoneRow Label="Reset appearance" OnClick="ResetAppearance" />
+                </div>
+                @if (_panels)
+                {
+                    <div class="m-card padded"><AppearancePanels /></div>
+                }
+            </section>
+
+            <section class="m-section">
+                <h2 class="m-label">The Yomi computer</h2>
+                <div class="m-card rows">
+                    <PhoneRow Label="Local player" Value="@Players.FirstOrDefault(player => player.Value == Current.ExternalPlayer).Label" OnClick='() => _sheet = "player"' />
+                    @if (Current.ExternalPlayer == "custom")
+                    {
+                        <label class="m-field">
+                            Player command
+                            <input class="pill-input" value="@Current.CustomPlayer" placeholder="iina" autocapitalize="off" @onchange="e => Save(s => s with { CustomPlayer = Text(e) })" />
+                        </label>
+                    }
+                    <label class="m-field">
+                        Extra player flags
+                        <input class="pill-input" value="@Current.PlayerFlags" placeholder="--fullscreen" autocapitalize="off" @onchange="e => Save(s => s with { PlayerFlags = Text(e) })" />
+                    </label>
+                    <label class="m-field">
+                        Download folder
+                        <input class="pill-input" value="@Current.DownloadFolder" placeholder="@Settings.DownloadFolder" autocapitalize="off" @onchange="e => Save(s => s with { DownloadFolder = Text(e) })" />
+                    </label>
+                    <label class="m-line">
+                        Skip openings with ani-skip@(HasTool("ani-skip") ? "" : " (not installed)")
+                        <input type="checkbox" checked="@Current.SkipIntro" disabled="@(!HasTool("ani-skip") && !Current.SkipIntro)" @onchange="e => Save(s => s with { SkipIntro = e.Value is true })" />
+                    </label>
+                    <PhoneRow Label="Tools" Value="@($"{_tools.Count(tool => tool.Found)} of {_tools.Count} found")" OnClick='() => _sheet = "tools"' />
+                </div>
+            </section>
+
+            <a class="m-backstage m-hit" href="backstage">backstage</a>
+        </div>
+
+        <PhoneChoices Title="Quality" Items="QualityChoices.For(Current.Quality)" Value="@Current.Quality" ValueChanged="value => Save(s => s with { Quality = value })" Open='_sheet == "quality"' OnClose="CloseSheet" />
+        <PhoneChoices Title="Local player" Items="PlayerItems" Value="@Current.ExternalPlayer" ValueChanged="value => Save(s => s with { ExternalPlayer = value })" Open='_sheet == "player"' OnClose="CloseSheet" />
+        <PhoneChoices Title="Subtitles" Items="SubtitleItems" Value="@(_subtitles.Enabled ? _subtitles.Language : "")" ValueChanged="PickSubtitle" Open='_sheet == "subtitles"' OnClose="CloseSheet">
+            <label class="m-field">
+                Another language label
+                <input class="pill-input" placeholder="As the server names it" @onchange="e => { if (Text(e).Length > 0) { PickSubtitle(Text(e)); CloseSheet(); } }" />
+            </label>
+        </PhoneChoices>
+        <PhoneSheet Title="Tools" Open='_sheet == "tools"' OnClose="CloseSheet">
+            <ToolList Items="_tools" />
+            <button type="button" class="m-btn outline" @onclick="Check">Re-check</button>
+        </PhoneSheet>
+    </div>
+}
+else
+{
 <div class="tab-content">
     <div class="header">
         <h1>Settings</h1>
@@ -107,6 +224,8 @@
             </label>
         </section>
 
+        <SignInSettings />
+
         <section class="glass-card">
             <div class="section-head">
                 <h2 class="section-title">Tools</h2>
@@ -159,56 +278,16 @@
 
             <hr />
 
-            <div class="sliders">
-                @foreach (var panel in Panels)
-                {
-                    <div class="config-group">
-                        <h3>@panel.Name</h3>
-                        <label>
-                            <span class="field-label">Opacity · @Percent(panel.Opacity(Theme))</span>
-                            <input type="range" min="0" max="1" step="0.05" value="@Number(panel.Opacity(Theme))" @onchange="e => SaveTheme(t => panel.SetOpacity(t, Parse(e)))" />
-                        </label>
-                        <label>
-                            <span class="field-label">Blur · @Number(panel.Blur(Theme))px</span>
-                            <input type="range" min="0" max="30" step="1" value="@Number(panel.Blur(Theme))" @onchange="e => SaveTheme(t => panel.SetBlur(t, Parse(e)))" />
-                        </label>
-                    </div>
-                }
-            </div>
-
-            <hr />
-
-            <span class="field-label">Section wallpapers (JPG, PNG or WebP). Lower the panel opacity to let them show.</span>
-            <StatusNote Kind="error" Message="@_wallpaperError" OnClose="() => _wallpaperError = null" />
-            <div class="wallpapers">
-                @foreach (var section in WallpaperStore.Sections)
-                {
-                    var url = Wallpapers.Url(section);
-                    <div class="bg-item" @key="section">
-                        <label class="bg-pick" title="Choose a wallpaper">
-                            @if (url is null)
-                            {
-                                <span class="bg-preview empty">＋</span>
-                            }
-                            else
-                            {
-                                <img class="bg-preview" src="@url" alt="" />
-                            }
-                            <span class="tab-name">@section</span>
-                            <InputFile class="bg-file" accept="image/jpeg,image/png,image/webp" OnChange="e => SetWallpaperAsync(section, e)" />
-                        </label>
-                        @if (url is not null)
-                        {
-                            <button class="icon-button" aria-label="Remove @section wallpaper" @onclick="() => Wallpapers.Remove(section)"><YomiIcon Name="close" /></button>
-                        }
-                    </div>
-                }
-            </div>
+            <AppearancePanels />
         </section>
     </div>
 </div>
+}
 
 @code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
     private static readonly (string Value, string Label)[] Players =
         [("auto", "Automatic"), ("mpv", "mpv"), ("vlc", "VLC"), ("syncplay", "Syncplay"), ("custom", "Custom")];
 
@@ -222,16 +301,8 @@
         ("#ff6fa5", "Sakura"),
     ];
 
-    private static readonly Panel[] Panels =
-    [
-        new("Sidebar", t => t.SidebarOpacity, (t, v) => t with { SidebarOpacity = v }, t => t.SidebarBlur, (t, v) => t with { SidebarBlur = v }),
-        new("Content", t => t.ContentOpacity, (t, v) => t with { ContentOpacity = v }, t => t.ContentBlur, (t, v) => t with { ContentBlur = v }),
-        new("Cards", t => t.CardOpacity, (t, v) => t with { CardOpacity = v }, t => t.CardBlur, (t, v) => t with { CardBlur = v }),
-    ];
-
     private SubtitleSettings _subtitles = new(true, "English");
     private IReadOnlyList<ToolStatus> _tools = [];
-    private string? _wallpaperError;
 
     private GuiSettings Current => Settings.Current;
 
@@ -251,13 +322,6 @@
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString()?.Trim() ?? "";
 
-    private static double Parse(ChangeEventArgs e) =>
-        double.TryParse(Text(e), System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0;
-
-    private static string Number(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
-    private static string Percent(double value) => $"{Math.Round(value * 100)}%";
-
     private void Save(Func<GuiSettings, GuiSettings> change) => Settings.Update(change);
 
     private void SaveTheme(Func<ThemeSettings, ThemeSettings> change) => Settings.UpdateTheme(change);
@@ -268,26 +332,27 @@
         _subtitles = Library.Subtitles;
     }
 
+    private static readonly IReadOnlyList<DropdownItem> PlayerItems = Players.Select(player => new DropdownItem(player.Value, player.Label)).ToList();
+
+    private static readonly string[] Languages = ["English", "English (CR English)", "Spanish", "Portuguese", "French", "German", "Indonesian"];
+
+    // Phone only.
+    private string? _sheet;
+    private bool _panels;
+
+    private string SubtitleName => _subtitles.Enabled ? _subtitles.Language : "Off";
+
+    private IReadOnlyList<DropdownItem> SubtitleItems =>
+    [
+        new("", "Off"),
+        .. (Languages.Contains(_subtitles.Language) ? Languages : [.. Languages, _subtitles.Language]).Select(name => new DropdownItem(name, name)),
+    ];
+
+    private void PickSubtitle(string language) =>
+        SaveSubtitles(language.Length == 0 ? _subtitles with { Enabled = false } : new SubtitleSettings(true, language));
+
+    private void CloseSheet() => _sheet = null;
+
     private void ResetAppearance() => SaveTheme(theme => new ThemeSettings { Wallpapers = theme.Wallpapers });
 
-    private async Task SetWallpaperAsync(string section, InputFileChangeEventArgs e)
-    {
-        _wallpaperError = null;
-        try
-        {
-            await using var content = e.File.OpenReadStream(WallpaperStore.MaxBytes);
-            await Wallpapers.SaveAsync(section, content, e.File.ContentType);
-        }
-        catch (Exception ex) when (ex is YomiException or IOException or UnauthorizedAccessException)
-        {
-            _wallpaperError = ex is IOException ? "That image is too large (12 MB at most) or could not be saved." : ex.Message;
-        }
-    }
-
-    private sealed record Panel(
-        string Name,
-        Func<ThemeSettings, double> Opacity,
-        Func<ThemeSettings, double, ThemeSettings> SetOpacity,
-        Func<ThemeSettings, double> Blur,
-        Func<ThemeSettings, double, ThemeSettings> SetBlur);
 }

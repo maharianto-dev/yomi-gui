@@ -1,0 +1,133 @@
+@using YomiGui.Services.SignIn
+@inject SignInStore Store
+@inject NavigationManager Navigation
+
+@if (IsPhone)
+{
+    <div class="m-card padded">
+        <p class="m-muted">@(_required ? "A password is required to open Yomi." : "Yomi only answers its own computer. Set a password to use it elsewhere.")</p>
+        <StatusNote Kind="error" Message="@_error" OnClose="() => _error = null" />
+        @if (!_editing)
+        {
+            <div class="m-toolbar">
+                <button type="button" class="m-btn small m-hit" @onclick="() => _editing = true">@(_required ? "Change password" : "Set password")</button>
+                @if (_required)
+                {
+                    <button type="button" class="m-btn small outline m-hit" @onclick="SignOut">Sign out</button>
+                }
+            </div>
+        }
+        else
+        {
+            <form class="m-stack" @onsubmit="Save">
+                @if (_required)
+                {
+                    <input class="pill-input" type="password" aria-label="Current password" placeholder="Current password" autocomplete="current-password" maxlength="@SignInStore.MaximumLength" @bind="_current" />
+                }
+                <input class="pill-input" type="password" aria-label="New password" placeholder="New password, at least @SignInStore.MinimumLength characters" autocomplete="new-password" maxlength="@SignInStore.MaximumLength" @bind="_next" />
+                <input class="pill-input" type="password" aria-label="Repeat new password" placeholder="Repeat new password" autocomplete="new-password" maxlength="@SignInStore.MaximumLength" @bind="_repeat" />
+                <div class="m-pair">
+                    <button type="button" class="m-btn quiet" @onclick="() => _editing = false">Cancel</button>
+                    <button type="submit" class="m-btn" disabled="@_busy">Save</button>
+                </div>
+                @if (_required)
+                {
+                    <button type="button" class="m-btn danger" disabled="@_busy" @onclick="Remove">Remove sign-in</button>
+                }
+            </form>
+        }
+    </div>
+}
+else
+{
+<section class="glass-card">
+    <div class="section-head">
+        <h2 class="section-title">Sign-in</h2>
+        @if (_required)
+        {
+            <button type="button" class="action-btn outline" @onclick="SignOut">Sign Out</button>
+        }
+    </div>
+
+    <p class="section-desc">
+        @(_required
+            ? "A password is required to open Yomi, on this computer too."
+            : "Yomi only answers this computer. Set a password to also use it through a tunnel or from another device.")
+    </p>
+
+    <StatusNote Kind="error" Message="@_error" OnClose="() => _error = null" />
+
+    <form class="signin-fields" @onsubmit="Save">
+        @if (_required)
+        {
+            <label>
+                <span class="field-label">Current password</span>
+                <input class="pill-input" type="password" autocomplete="current-password" maxlength="@SignInStore.MaximumLength" @bind="_current" />
+            </label>
+        }
+        <label>
+            <span class="field-label">New password</span>
+            <input class="pill-input" type="password" autocomplete="new-password" maxlength="@SignInStore.MaximumLength" placeholder="At least @SignInStore.MinimumLength characters" @bind="_next" />
+        </label>
+        <label>
+            <span class="field-label">Repeat new password</span>
+            <input class="pill-input" type="password" autocomplete="new-password" maxlength="@SignInStore.MaximumLength" @bind="_repeat" />
+        </label>
+        <div class="signin-actions">
+            <button type="submit" class="action-btn gold" disabled="@_busy">@(_required ? "Change Password" : "Set Password")</button>
+            @if (_required)
+            {
+                <button type="button" class="action-btn danger" disabled="@_busy" @onclick="Remove">Remove Sign-in</button>
+            }
+        </div>
+    </form>
+</section>
+}
+
+@code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
+    private bool _required;
+    private bool _busy;
+    private bool _editing;
+    private string _current = "";
+    private string _next = "";
+    private string _repeat = "";
+    private string? _error;
+
+    protected override void OnInitialized() => _required = Store.Required;
+
+    private Task Save() => Apply(() =>
+    {
+        if (_next != _repeat) throw new YomiException("The two new passwords differ.");
+        Store.Set(_next);
+    });
+
+    private Task Remove() => Apply(Store.Remove);
+
+    private async Task Apply(Action change)
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            // Hashing is deliberately slow, so it runs off the page's own thread.
+            await Task.Run(() =>
+            {
+                if (Store.Required && !Store.Verify(_current)) throw new YomiException("The current password is not right.");
+                change();
+            });
+
+            // Signing out loads afresh: it asks for the new password, or opens the app if sign-in was removed.
+            Navigation.NavigateTo("logout", forceLoad: true);
+        }
+        catch (Exception ex) when (ex is YomiException or IOException or UnauthorizedAccessException)
+        {
+            _error = ex.Message;
+            _busy = false;
+        }
+    }
+
+    private void SignOut() => Navigation.NavigateTo("logout", forceLoad: true);
+}

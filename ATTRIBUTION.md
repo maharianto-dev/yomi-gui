@@ -9,6 +9,10 @@ This project retains that license and acknowledges both projects.
 
 Yomi is a separate .NET application with its own web interface, terminal launcher, and download queue. Neither yomi-cli nor ani-cli is included in this repository as an executable or source tree.
 
+## Recommendations
+
+The seasonal rankings and picture galleries are adapted from the anime features of [Yomi Recommends](https://github.com/VANTASEED/yomi-recommends) by VANTASEED, reimplemented in C#. Trailer frames come from YouTube and episode screenshots from Crunchyroll, through the addresses AniList lists. Artwork belongs to its respective owners.
+
 ## Studio assets
 
 The VHS tape artwork and the VANTASEED Studio logo come from [Autonomuse](https://github.com/VANTASEED/autonomuse) by VANTASEED, whose visual language this interface follows.

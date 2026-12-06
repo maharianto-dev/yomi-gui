@@ -1,0 +1,20 @@
+/* One row of covers that scrolls sideways. */
+.shelf {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 170px;
+    gap: 1.1rem;
+    overflow-x: auto;
+    /* Room for the lift on hover. */
+    padding: 6px 2px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent-glow) transparent;
+}
+
+.shelf ::deep .poster-card { scroll-snap-align: start; }
+
+@media (max-width: 560px) {
+    .shelf { grid-auto-columns: 136px; }
+    .shelf ::deep .poster-info { padding: 0.6rem; }
+}

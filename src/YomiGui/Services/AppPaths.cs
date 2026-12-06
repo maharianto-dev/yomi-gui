@@ -29,6 +29,8 @@ public sealed class AppPaths
     public string YomiCliDirectory { get; }
 
     public string SettingsFile => Path.Combine(DataDirectory, "settings.json");
+    public string SignInFile => Path.Combine(DataDirectory, "signin.json");
+    public string SignInResetFile => Path.Combine(DataDirectory, "signin.reset");
     public string WallpaperDirectory => Path.Combine(DataDirectory, "wallpapers");
     public string HistoryFile => Path.Combine(DataDirectory, "history.tsv");
     public string SubtitleFile => Path.Combine(DataDirectory, "subtitles");

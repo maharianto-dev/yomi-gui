@@ -1,0 +1,48 @@
+.signin-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 1.5rem;
+    background-color: #0d0d0d;
+}
+
+.signin-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    max-width: 380px;
+    padding: 2.5rem 2rem;
+    background: #151515;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 24px;
+    text-align: center;
+}
+
+.signin-card h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--accent-base);
+}
+
+.signin-card p {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.signin-card strong { color: #ccc; }
+
+.signin-error { color: #ff6b6b; }
+
+.signin-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    width: 100%;
+}
+
+.signin-card form .pill-input { text-align: center; }
+.signin-card form .action-btn { justify-content: center; width: 100%; }

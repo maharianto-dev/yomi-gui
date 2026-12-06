@@ -18,6 +18,12 @@ public sealed record AnimeInfo
     public string? Format { get; init; }
     public int? Score { get; init; }
     public IReadOnlyList<string> Genres { get; init; } = [];
+    public IReadOnlyList<string> Studios { get; init; } = [];
+    public int? Popularity { get; init; }
+    public string? SiteUrl { get; init; }
+    public string? TrailerSite { get; init; }
+    public string? TrailerId { get; init; }
+    public string? TrailerThumbnail { get; init; }
 
     /// <summary>The published episode total, otherwise the released count.</summary>
     public int ListedEpisodes => Episodes is > 0 ? Episodes.Value : NextEpisode is > 1 ? NextEpisode.Value - 1 : 0;

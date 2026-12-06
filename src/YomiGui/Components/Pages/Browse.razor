@@ -5,10 +5,120 @@
 
 <PageTitle>Anime · Yomi</PageTitle>
 
+@if (IsPhone)
+{
+    <div class="m-page">
+        <header class="m-head">
+            <h1>Discover</h1>
+            <form class="m-search" @onsubmit="Submit">
+                <YomiIcon Name="search" />
+                <input type="search" enterkeyhint="search" placeholder="Search anime title" aria-label="Search anime" @bind="_input" @bind:event="oninput" />
+                @if (_input.Length > 0 || Searching)
+                {
+                    <button type="button" class="m-icon m-hit" aria-label="Clear" @onclick="Clear"><YomiIcon Name="close" /></button>
+                }
+            </form>
+            @if (!Searching)
+            {
+                <div class="m-chips" role="group" aria-label="Ranking">
+                    @foreach (var view in PhoneViews)
+                    {
+                        <button type="button" class="m-chip m-hit @(view.Key == _view.Key ? "active" : "")" @onclick="() => Show(view)">@view.Label</button>
+                    }
+                </div>
+            }
+        </header>
+
+        <div class="m-body">
+            <div class="m-toolbar">
+                @if (Searching)
+                {
+                    <button type="button" class="m-chip m-hit" @onclick="() => _sheet = true">Sort: @SearchSorts.First(item => item.Value == _searchSort).Label ▾</button>
+                }
+                else
+                {
+                    <button type="button" class="m-chip m-hit" @onclick="() => _sheet = true">Sort: @_sort.Label ▾</button>
+                    <button type="button" class="m-chip m-hit" @onclick="() => LoadAsync(refresh: true)" disabled="@_loading">Refresh</button>
+                }
+                <span class="m-spacer"></span>
+                <button type="button" class="m-icon ringed m-hit @(_covers ? "" : "active")" aria-label="Show as a list" aria-pressed="@(_covers ? "false" : "true")" @onclick="() => _covers = false"><YomiIcon Name="list" /></button>
+                <button type="button" class="m-icon ringed m-hit @(_covers ? "active" : "")" aria-label="Show as covers" aria-pressed="@(_covers ? "true" : "false")" @onclick="() => _covers = true"><YomiIcon Name="grid" /></button>
+            </div>
+
+            <StatusNote Kind="warn" Message="@_ranking?.Warning" />
+            <StatusNote Kind="error" Message="@_error">
+                <button class="action-btn quiet" @onclick="() => LoadAsync()">Retry</button>
+            </StatusNote>
+
+            @if (_loading)
+            {
+                <Loader Text="@(Searching ? "Searching..." : "Asking AniList...")" />
+            }
+            else if (PhoneTitles is { Count: 0 })
+            {
+                <div class="m-empty">@(Searching ? "No results found." : "Nothing is listed here yet.")</div>
+            }
+            else if (PhoneTitles is { } titles)
+            {
+                var ranked = !Searching;
+                var first = (_page - 1) * AniListClient.RankingPageSize;
+                if (_covers)
+                {
+                    <div class="m-grid">
+                        @for (var index = 0; index < titles.Count; index++)
+                        {
+                            var anime = titles[index];
+                            <PhonePoster @key="anime.Id" Anime="anime" Rank="ranked ? first + index + 1 : null" />
+                        }
+                    </div>
+                }
+                else
+                {
+                    @for (var index = 0; index < titles.Count; index++)
+                    {
+                        var anime = titles[index];
+                        <a class="m-item" href="anime/@anime.Id" @key="anime.Id">
+                            <img class="m-thumb" src="@(anime.CoverUrl ?? "images/empty_cover.svg")" alt="" loading="lazy" />
+                            <span class="m-item-main">
+                                @if (ranked)
+                                {
+                                    <span class="m-item-rank">#@(first + index + 1)</span>
+                                }
+                                <span class="m-item-title">@anime.Title</span>
+                                <span class="m-item-meta">@Facts(anime)</span>
+                                <span class="m-item-meta">@string.Join(" · ", anime.Genres.Take(3))</span>
+                            </span>
+                            @if (anime.Score is > 0)
+                            {
+                                <span class="m-score">★ @anime.Score</span>
+                            }
+                        </a>
+                    }
+                }
+
+                @if (ranked && HasMore)
+                {
+                    <button type="button" class="m-btn outline" @onclick="MoreAsync" disabled="@_loadingMore">@(_loadingMore ? "Loading..." : "Show 24 more")</button>
+                }
+            }
+        </div>
+
+        @if (Searching)
+        {
+            <PhoneChoices Title="Sort" Items="SearchSorts" @bind-Value="_searchSort" Open="_sheet" OnClose="() => _sheet = false" />
+        }
+        else
+        {
+            <PhoneChoices Title="Sort" Items="RankingSorts" Value="@_sort.Key" ValueChanged="ChangeSort" Open="_sheet" OnClose="() => _sheet = false" />
+        }
+    </div>
+}
+else
+{
 <div class="tab-content">
     <div class="header">
         <h1>Anime Gallery</h1>
-        <p>Search titles from AniList</p>
+        <p>Find something to watch, or search by title</p>
     </div>
 
     <div class="page-body">
@@ -25,45 +135,111 @@
             </form>
         </section>
 
-        <section class="glass-card">
-            <div class="section-head">
-                <h2 class="section-title">@(string.IsNullOrWhiteSpace(Query) ? "Trending Now" : $"Results for “{Query}”")</h2>
-                @if (_results is { Count: > 0 })
-                {
+        @if (Searching)
+        {
+            <section class="glass-card">
+                <div class="section-head">
+                    <h2 class="section-title">Results for “@_loadedQuery”</h2>
                     <div class="row">
-                        <span>@Visible.Count titles</span>
-                        <PillDropdown Prefix="Sort" Items="SortOptions" @bind-Value="_sort" />
+                        @if (_results is { Count: > 0 })
+                        {
+                            <span>@_results.Count titles</span>
+                            <PillDropdown Prefix="Sort" Items="SearchSorts" @bind-Value="_searchSort" />
+                        }
+                        <button type="button" class="action-btn quiet" @onclick="Clear">Back to Rankings</button>
+                    </div>
+                </div>
+
+                <StatusNote Kind="error" Message="@_error">
+                    <button class="action-btn quiet" @onclick="() => LoadAsync()">Retry</button>
+                </StatusNote>
+
+                @if (_loading)
+                {
+                    <Loader Text="Searching..." />
+                }
+                else if (_results is { Count: 0 })
+                {
+                    <div class="empty-state">No results found.</div>
+                }
+                else if (_results is not null)
+                {
+                    <div class="poster-grid">
+                        @foreach (var anime in Visible)
+                        {
+                            <PosterCard @key="anime.Id" Anime="anime" />
+                        }
                     </div>
                 }
-            </div>
-
-            <StatusNote Kind="error" Message="@_error">
-                <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
-            </StatusNote>
-
-            @if (_loading)
-            {
-                <Loader Text="Searching..." />
-            }
-            else if (_results is { Count: 0 })
-            {
-                <div class="empty-state">No results found.</div>
-            }
-            else if (_results is not null)
-            {
-                <div class="poster-grid">
-                    @foreach (var anime in Visible)
-                    {
-                        <PosterCard @key="anime.Id" Anime="anime" />
-                    }
+            </section>
+        }
+        else
+        {
+            <section class="glass-card rankings">
+                <div class="views">
+                    <div class="toggle-group many" role="group" aria-label="Ranking">
+                        @foreach (var view in Views)
+                        {
+                            <button type="button" class="toggle-btn @(view.Key == _view.Key ? "active" : "")" @onclick="() => Show(view)">@view.Label</button>
+                        }
+                    </div>
                 </div>
-            }
-        </section>
+
+                <div class="section-head">
+                    <h2 class="section-title">@(_view.Season?.Label ?? "All Time")</h2>
+                    <div class="row">
+                        <PillDropdown Prefix="Sort" Items="RankingSorts" Value="@_sort.Key" ValueChanged="ChangeSort" />
+                        <button type="button" class="action-btn outline" @onclick="() => LoadAsync(refresh: true)" disabled="@_loading">Refresh</button>
+                    </div>
+                </div>
+
+                <StatusNote Kind="warn" Message="@_ranking?.Warning" />
+                <StatusNote Kind="error" Message="@_error">
+                    <button class="action-btn quiet" @onclick="() => LoadAsync()">Retry</button>
+                </StatusNote>
+
+                @if (_loading)
+                {
+                    <Loader Text="Asking AniList..." />
+                }
+                else if (_ranking is { Items.Count: 0 })
+                {
+                    <div class="empty-state">Nothing is listed here yet.</div>
+                }
+                else if (_ranking is not null)
+                {
+                    <div class="poster-grid">
+                        @for (var index = 0; index < _ranking.Items.Count; index++)
+                        {
+                            var anime = _ranking.Items[index];
+                            <PosterCard @key="anime.Id" Anime="anime" Rank="(_page - 1) * AniListClient.RankingPageSize + index + 1" />
+                        }
+                    </div>
+                }
+
+                @if (!_loading && (_page > 1 || _ranking?.HasNext == true))
+                {
+                    <div class="pages">
+                        <div class="split-pill">
+                            <button type="button" class="split-btn" @onclick="() => Turn(-1)" disabled="@(_page <= 1)"><YomiIcon Name="previous" /> Previous</button>
+                            <span class="split-btn current">Page @_page</span>
+                            <button type="button" class="split-btn" @onclick="() => Turn(1)" disabled="@(_ranking?.HasNext != true)">Next <YomiIcon Name="play" /></button>
+                        </div>
+                    </div>
+                }
+            </section>
+        }
     </div>
 </div>
+}
 
 @code {
-    private static readonly IReadOnlyList<DropdownItem> SortOptions =
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
+    private const int LastPage = 500;
+
+    private static readonly IReadOnlyList<DropdownItem> SearchSorts =
     [
         new("relevance", "Relevance"),
         new("title", "Title"),
@@ -71,18 +247,95 @@
         new("score", "Score"),
     ];
 
+    private static readonly IReadOnlyList<DropdownItem> RankingSorts =
+        RankingSort.All.Select(sort => new DropdownItem(sort.Key, sort.Label)).ToList();
+
     private string _input = "";
-    private string _sort = "relevance";
+    private string _searchSort = "relevance";
     private string? _loadedQuery;
+    private string? _loadedKey;
     private string? _error;
     private bool _loading;
     private IReadOnlyList<AnimeInfo>? _results;
+    private IReadOnlyList<RankingView> Views = [];
+    private RankingView _view = default!;
+    private RankingSort _sort = default!;
+    private int _page = 1;
+    private RankingPage? _ranking;
     private CancellationTokenSource? _request;
+
+    // Phone only: further pages are added below instead of replacing the list.
+    private readonly List<AnimeInfo> _more = [];
+    private int _extraPages;
+    private bool _moreAvailable;
+    private bool _loadingMore;
+    private bool _covers;
+    private bool _sheet;
+
+    private IReadOnlyList<AnimeInfo>? PhoneTitles =>
+        Searching ? _results is null ? null : Visible
+        : _ranking is null ? null
+        : _ranking.Items.Concat(_more).DistinctBy(anime => anime.Id).ToList();
+
+    private IEnumerable<RankingView> PhoneViews
+    {
+        get
+        {
+            var current = Math.Max(Views.ToList().FindIndex(view => view.Key == RankingView.Current), 0);
+            return Views.Skip(current).Concat(Views.Take(current));
+        }
+    }
+
+    private bool HasMore => _extraPages == 0 ? _ranking?.HasNext == true : _moreAvailable;
+
+    private static string Facts(AnimeInfo anime) => string.Join(" · ", new[]
+    {
+        anime.Format?.Replace('_', ' '),
+        anime.ListedEpisodes > 0 ? $"{anime.ListedEpisodes} ep" : anime.Year?.ToString(),
+        anime.Studios.Count > 0 ? anime.Studios[0] : null,
+    }.Where(part => part is not null));
+
+    private async Task MoreAsync()
+    {
+        if (_loadingMore || _request is not { } request) return;
+        _loadingMore = true;
+        _error = null;
+        try
+        {
+            var next = await AniList.RankingAsync(_view, _sort, _page + _extraPages + 1, cancellationToken: request.Token);
+            if (request.IsCancellationRequested) return;
+            _more.AddRange(next.Items);
+            _extraPages++;
+            _moreAvailable = next.HasNext && _page + _extraPages < LastPage;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (YomiException ex)
+        {
+            if (!request.IsCancellationRequested) _error = ex.Message;
+        }
+        finally
+        {
+            _loadingMore = false;
+        }
+    }
 
     [SupplyParameterFromQuery(Name = "q")]
     public string? Query { get; set; }
 
-    private IReadOnlyList<AnimeInfo> Visible => _sort switch
+    [SupplyParameterFromQuery(Name = "view")]
+    public string? View { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")]
+    public string? Sort { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? Page { get; set; }
+
+    private bool Searching => !string.IsNullOrWhiteSpace(_loadedQuery);
+
+    private IReadOnlyList<AnimeInfo> Visible => _searchSort switch
     {
         "title" => _results!.OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase).ToList(),
         "year" => _results!.OrderByDescending(a => a.Year ?? 0).ToList(),
@@ -92,28 +345,48 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        Views = RankingView.For(today);
+        _view = RankingView.Find(View, today);
+        _sort = RankingSort.Find(Sort) ?? RankingSort.Find(_view.DefaultSort)!;
+        _page = Math.Clamp(Page ?? 1, 1, LastPage);
+
         var query = Query ?? "";
-        if (query == _loadedQuery) return;
+        var key = string.IsNullOrWhiteSpace(query) ? $"{_view.Key}|{_sort.Key}|{_page}" : $"search|{query}";
+        if (key == _loadedKey) return;
+        _loadedKey = key;
         _loadedQuery = query;
         _input = query;
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool refresh = false)
     {
         _request?.Cancel();
         var request = _request = new CancellationTokenSource();
         _loading = true;
         _error = null;
+        _results = null;
+        _ranking = null;
+        _more.Clear();
+        _extraPages = 0;
+        _loadingMore = false;
         StateHasChanged();
 
         try
         {
-            var results = string.IsNullOrWhiteSpace(_loadedQuery)
-                ? await AniList.TrendingAsync(request.Token)
-                : await AniList.SearchAsync(_loadedQuery, request.Token);
-            if (request.IsCancellationRequested) return;
-            _results = results;
+            if (Searching)
+            {
+                var results = await AniList.SearchAsync(_loadedQuery!, request.Token);
+                if (request.IsCancellationRequested) return;
+                _results = results;
+            }
+            else
+            {
+                var ranking = await AniList.RankingAsync(_view, _sort, _page, refresh, request.Token);
+                if (request.IsCancellationRequested) return;
+                _ranking = ranking;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -121,12 +394,19 @@
         }
         catch (YomiException ex)
         {
-            _results = null;
+            if (request.IsCancellationRequested) return;
             _error = ex.Message;
         }
 
         _loading = false;
     }
+
+    // A new view starts with its own natural order.
+    private void Show(RankingView view) => Navigation.NavigateTo($"anime?view={view.Key}");
+
+    private void ChangeSort(string sort) => Navigation.NavigateTo($"anime?view={_view.Key}&sort={sort}");
+
+    private void Turn(int offset) => Navigation.NavigateTo($"anime?view={_view.Key}&sort={_sort.Key}&page={_page + offset}");
 
     private void Submit() =>
         Navigation.NavigateTo(string.IsNullOrWhiteSpace(_input) ? "anime" : $"anime?q={Uri.EscapeDataString(_input.Trim())}");

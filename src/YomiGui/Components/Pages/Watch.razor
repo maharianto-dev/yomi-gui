@@ -11,13 +11,24 @@
 
 <PageTitle>@(_anime?.Title ?? "Watch") · Episode @Episode · Yomi</PageTitle>
 
-<div class="tab-content">
-    <div class="header">
-        <h1>@(_anime?.Title ?? "Now Watching")</h1>
-        <p><a href="anime/@Id"><YomiIcon Name="back" /> All episodes</a> · Episode @Episode · @(CurrentMode == "dub" ? "Dubbed" : "Subbed")</p>
-    </div>
+<div class="@(IsPhone ? "m-page m-watch" : "tab-content")">
+    @if (IsPhone)
+    {
+        <div class="m-watchbar">
+            <button type="button" class="m-icon m-hit" aria-label="Back to episodes" @onclick="Back"><YomiIcon Name="back" /></button>
+            <a href="anime/@Id">All episodes</a>
+        </div>
+    }
+    else
+    {
+        <div class="header">
+            <h1>@(_anime?.Title ?? "Now Watching")</h1>
+            <p><a href="anime/@Id"><YomiIcon Name="back" /> All episodes</a> · Episode @Episode · @(CurrentMode == "dub" ? "Dubbed" : "Subbed")</p>
+        </div>
+    }
 
-    <div class="page-body">
+    @* The player is shared by both layouts, so switching between them does not restart it. *@
+    <div class="@(IsPhone ? "m-watch-body" : "page-body")">
         <section class="stage">
             @if (_embedUrl is not null)
             {
@@ -40,67 +51,139 @@
                         <button class="action-btn" @onclick="LoadAsync">Try Again</button>
                         @if (_anime is not null)
                         {
-                            <button class="action-btn outline" @onclick="OpenExternally">Open in Local Player</button>
+                            <button class="action-btn outline" @onclick="OpenExternally">@(IsPhone ? "Play on the Yomi Computer" : "Open in Local Player")</button>
                         }
                     </div>
                 </div>
             }
         </section>
 
-        <StatusNote Kind="error" Message="@_playerError" OnClose="() => _playerError = null">
-            <button class="action-btn quiet" @onclick="LoadAsync">Reload Stream</button>
-        </StatusNote>
-        <StatusNote Kind="success" Message="@_notice" OnClose="() => _notice = null" />
+        @if (IsPhone)
+        {
+            <div class="m-watch-controls">
+                <div>
+                    <h1>@(_anime?.Title ?? "Now Watching")</h1>
+                    <p class="m-item-accent">Episode @Episode · @AudioName</p>
+                </div>
 
-        <section class="glass-card controls">
-            <div class="row servers">
-                <PillDropdown Prefix="Server" Items="ServerItems" Value="@Server.Id" ValueChanged="ChangeServerAsync" Upward="true" />
-                @if (!Server.IsDirect)
-                {
-                    <span class="hint">@Server.Name's own player: quality and subtitles are chosen inside it.</span>
-                }
-            </div>
-            <div class="row">
-                <div class="split-pill transport">
-                    <button class="split-btn" @onclick="() => Go(Episode - 1)" disabled="@(!HasPrevious)"><YomiIcon Name="previous" /> Previous</button>
-                    <button class="split-btn" @onclick="ReplayAsync" disabled="@(_session is null)"><YomiIcon Name="replay" /> Replay</button>
-                    <button class="split-btn active" @onclick="() => Go(Episode + 1)" disabled="@(!HasNext)">Next <YomiIcon Name="play" /></button>
+                <StatusNote Kind="error" Message="@_playerError" OnClose="() => _playerError = null">
+                    <button class="action-btn quiet" @onclick="LoadAsync">Reload Stream</button>
+                </StatusNote>
+                <StatusNote Kind="success" Message="@_notice" OnClose="() => _notice = null" />
+
+                <div class="m-pair">
+                    <button type="button" class="m-btn outline" @onclick="() => Go(Episode - 1)" disabled="@(!HasPrevious)"><YomiIcon Name="previous" /> @(HasPrevious ? $"Episode {Episode - 1}" : "Previous")</button>
+                    <button type="button" class="m-btn" @onclick="() => Go(Episode + 1)" disabled="@(!HasNext)">@(HasNext ? $"Episode {Episode + 1}" : "Next") <YomiIcon Name="play" /></button>
                 </div>
-                @if (_anime is not null)
-                {
-                    <PillDropdown Prefix="Episode" Items="EpisodeItems" Value="@Episode.ToString()" ValueChanged="value => Go(int.Parse(value))" />
-                }
-                <div class="toggle-group" role="group" aria-label="Audio">
-                    <button class="toggle-btn @(CurrentMode == "sub" ? "active" : "")" @onclick='() => SwitchMode("sub")'>Sub</button>
-                    <button class="toggle-btn @(CurrentMode == "dub" ? "active" : "")" @onclick='() => SwitchMode("dub")'>Dub</button>
+
+                <div class="m-card rows">
+                    <PhoneRow Label="Server" Value="@Server.Name" OnClick='() => _sheet = "server"' />
+                    <PhoneRow Label="Audio" Value="@AudioName" OnClick='() => _sheet = "audio"' />
+                    <PhoneRow Label="Episode" Value="@($"{Episode} of {_anime?.ReleasedEpisodes ?? Episode}")" Disabled="@(_anime is null)" OnClick='() => _sheet = "episode"' />
+                    @if (Server.IsDirect)
+                    {
+                        <PhoneRow Label="Quality" Value="@_quality" Disabled="@(_resolution is null)" OnClick='() => _sheet = "quality"' />
+                        <PhoneRow Label="Subtitles" Value="@SubtitleName" Disabled="@(_resolution is null)" OnClick='() => _sheet = "subtitles"' />
+                    }
+                    else
+                    {
+                        <p class="m-note">Quality and subtitles are chosen inside this server's player.</p>
+                    }
                 </div>
+
                 @if (Server.IsDirect)
                 {
-                    <PillDropdown Prefix="Quality" Items="QualityItems" Value="@_quality" ValueChanged="ChangeQualityAsync" Disabled="@(_resolution is null)" />
-                    <PillDropdown Prefix="Subtitles" Items="SubtitleItems" Value="@_subtitle" ValueChanged="ChangeSubtitleAsync" Disabled="@(_resolution is null)" />
-                }
-            </div>
-            <div class="row second">
-                @if (Server.IsDirect)
-                {
-                    <label class="check">
-                        <input type="checkbox" checked="@Settings.Current.AutoNext" @onchange="ToggleAutoNext" />
+                    <label class="m-line">
                         Play the next episode automatically
+                        <input type="checkbox" checked="@Settings.Current.AutoNext" @onchange="ToggleAutoNext" />
                     </label>
                 }
-                else
-                {
-                    <span class="hint">Local player and download use the Yomi Player stream.</span>
-                }
-                <span class="spacer"></span>
-                <button class="action-btn outline" @onclick="OpenExternally" disabled="@(_anime is null)">Open in Local Player</button>
-                <button class="action-btn" @onclick="Download" disabled="@(_anime is null)">⭳ Download</button>
+
+                <div class="m-stack">
+                    <button type="button" class="m-btn quiet" @onclick="Download" disabled="@(_anime is null)">Download to the Yomi computer</button>
+                    <button type="button" class="m-btn quiet" @onclick="OpenExternally" disabled="@(_anime is null)">Play on the Yomi computer</button>
+                </div>
             </div>
-        </section>
+        }
+        else
+        {
+            <StatusNote Kind="error" Message="@_playerError" OnClose="() => _playerError = null">
+                <button class="action-btn quiet" @onclick="LoadAsync">Reload Stream</button>
+            </StatusNote>
+            <StatusNote Kind="success" Message="@_notice" OnClose="() => _notice = null" />
+
+            <section class="glass-card controls">
+                <div class="row servers">
+                    <PillDropdown Prefix="Server" Items="ServerItems" Value="@Server.Id" ValueChanged="ChangeServerAsync" Upward="true" />
+                    @if (!Server.IsDirect)
+                    {
+                        <span class="hint">@Server.Name's own player: quality and subtitles are chosen inside it.</span>
+                    }
+                </div>
+                <div class="row">
+                    <div class="split-pill transport">
+                        <button class="split-btn" @onclick="() => Go(Episode - 1)" disabled="@(!HasPrevious)"><YomiIcon Name="previous" /> Previous</button>
+                        <button class="split-btn" @onclick="ReplayAsync" disabled="@(_session is null)"><YomiIcon Name="replay" /> Replay</button>
+                        <button class="split-btn active" @onclick="() => Go(Episode + 1)" disabled="@(!HasNext)">Next <YomiIcon Name="play" /></button>
+                    </div>
+                    @if (_anime is not null)
+                    {
+                        <PillDropdown Prefix="Episode" Items="EpisodeItems" Value="@Episode.ToString()" ValueChanged="value => Go(int.Parse(value))" />
+                    }
+                    <div class="toggle-group" role="group" aria-label="Audio">
+                        <button class="toggle-btn @(CurrentMode == "sub" ? "active" : "")" @onclick='() => SwitchMode("sub")'>Sub</button>
+                        <button class="toggle-btn @(CurrentMode == "dub" ? "active" : "")" @onclick='() => SwitchMode("dub")'>Dub</button>
+                    </div>
+                    @if (Server.IsDirect)
+                    {
+                        <PillDropdown Prefix="Quality" Items="QualityItems" Value="@_quality" ValueChanged="ChangeQualityAsync" Disabled="@(_resolution is null)" />
+                        <PillDropdown Prefix="Subtitles" Items="SubtitleItems" Value="@_subtitle" ValueChanged="ChangeSubtitleAsync" Disabled="@(_resolution is null)" />
+                    }
+                </div>
+                <div class="row second">
+                    @if (Server.IsDirect)
+                    {
+                        <label class="check">
+                            <input type="checkbox" checked="@Settings.Current.AutoNext" @onchange="ToggleAutoNext" />
+                            Play the next episode automatically
+                        </label>
+                    }
+                    else
+                    {
+                        <span class="hint">Local player and download use the Yomi Player stream.</span>
+                    }
+                    <span class="spacer"></span>
+                    <button class="action-btn outline" @onclick="OpenExternally" disabled="@(_anime is null)">Open in Local Player</button>
+                    <button class="action-btn" @onclick="Download" disabled="@(_anime is null)">⭳ Download</button>
+                </div>
+            </section>
+        }
     </div>
+
+    @if (IsPhone)
+    {
+        <PhoneChoices Title="Server" Items="ServerItems" Value="@Server.Id" ValueChanged="ChangeServerAsync" Open='_sheet == "server"' OnClose="CloseSheet" />
+        <PhoneChoices Title="Audio" Items="AudioItems" Value="@CurrentMode" ValueChanged="SwitchMode" Open='_sheet == "audio"' OnClose="CloseSheet" />
+        <PhoneChoices Title="Quality" Items="QualityItems" Value="@_quality" ValueChanged="ChangeQualityAsync" Open='_sheet == "quality"' OnClose="CloseSheet" />
+        <PhoneChoices Title="Subtitles" Items="SubtitleItems" Value="@_subtitle" ValueChanged="ChangeSubtitleAsync" Open='_sheet == "subtitles"' OnClose="CloseSheet" />
+        <PhoneSheet Title="Episode" Open='_sheet == "episode"' OnClose="CloseSheet">
+            <div class="m-episodes">
+                @for (var number = 1; number <= (_anime?.ReleasedEpisodes ?? 0); number++)
+                {
+                    var chosen = number;
+                    <button @key="chosen" type="button" class="m-episode @(chosen == Episode ? "current" : "")" aria-label="Episode @chosen" @onclick="() => { CloseSheet(); Go(chosen); }">
+                        <strong>@chosen</strong>
+                    </button>
+                }
+            </div>
+        </PhoneSheet>
+    }
 </div>
 
 @code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
     private AnimeInfo? _anime;
     private StreamResolution? _resolution;
     private RelaySession? _session;
@@ -117,6 +200,17 @@
     private string _subtitle = "off";
     private int _playerKey;
     private bool _startPlayer;
+    private string? _sheet;
+
+    private static readonly IReadOnlyList<DropdownItem> AudioItems = [new("sub", "Subbed"), new("dub", "Dubbed")];
+
+    private string AudioName => CurrentMode == "dub" ? "Dubbed" : "Subbed";
+
+    private string SubtitleName => SubtitleItems.FirstOrDefault(item => item.Value == _subtitle)?.Label ?? "Off";
+
+    private void CloseSheet() => _sheet = null;
+
+    private async Task Back() => await JS.InvokeVoidAsync("yomi.back", $"anime/{Id}");
 
     [Parameter]
     public int Id { get; set; }
@@ -170,6 +264,7 @@
         await StopStreamAsync();
         _embedUrl = null;
         _error = _playerError = _notice = null;
+        _sheet = null;
         _status = "Fetching details...";
         if (_anime?.Id != id) _anime = null;
         StateHasChanged();

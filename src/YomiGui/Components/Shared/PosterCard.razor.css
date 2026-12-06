@@ -42,8 +42,61 @@
     font-weight: 700;
 }
 
+.rank {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    padding: 2px 9px;
+    border-radius: 50px;
+    background: var(--accent-base);
+    color: var(--accent-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.score { z-index: 2; }
+
+/* A look at the title without leaving the list; only where there is a pointer to hover with. */
+.peek { display: none; }
+
+@media (hover: hover) {
+    .peek {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding: 2.4rem 0.8rem 3.4rem;
+        overflow: hidden;
+        background: rgba(10, 10, 10, 0.9);
+        font-size: 0.75rem;
+        color: #ccc;
+        opacity: 0;
+        transition: opacity 0.25s ease;
+    }
+
+    .poster-card:hover .peek,
+    .poster-card:focus-visible .peek { opacity: 1; }
+}
+
+.peek strong { color: var(--accent-base); }
+.peek .genres { color: #fff; }
+
+.peek p {
+    margin: 0;
+    min-height: 0;
+    line-height: 1.45;
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 7;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 .play {
     position: absolute;
+    z-index: 2;
     right: 10px;
     bottom: 10px;
     width: 38px;

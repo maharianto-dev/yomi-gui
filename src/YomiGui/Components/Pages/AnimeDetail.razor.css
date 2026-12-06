@@ -74,6 +74,11 @@
     font-weight: 600;
 }
 
+.creators { font-size: 0.82rem; color: #aaa; }
+
+/* The pills can sit over the banner, so they carry their own backing. */
+.hero .pill:not(.year) { background-color: rgba(12, 12, 12, 0.85); }
+
 .controls { z-index: 20; }
 
 .pager { margin-bottom: 1.2rem; }
@@ -114,8 +119,10 @@
     text-transform: uppercase;
     letter-spacing: 0.5px;
     color: var(--accent-base);
-    min-height: 0.8rem;
 }
+
+/* Without a label the number has the button to itself, so it sits in the middle. */
+.episode .state:empty { display: none; }
 
 .episode.watched {
     border-color: var(--accent-glow);

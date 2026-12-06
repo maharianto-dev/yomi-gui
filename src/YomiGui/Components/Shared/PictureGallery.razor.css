@@ -1,0 +1,76 @@
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    gap: 1rem;
+}
+
+.picture {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #0d0d0d;
+    color: inherit;
+    cursor: zoom-in;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.picture:hover,
+.picture:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--accent-base);
+}
+
+/* Set by yomi.js when a picture does not exist at either address. */
+.picture.missing { display: none; }
+
+.picture img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    display: block;
+}
+
+.caption {
+    padding: 0.5rem 0.8rem;
+    font-size: 0.75rem;
+    color: #aaa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lightbox {
+    /* Room for the focus ring of the buttons. */
+    padding: 0 0 6px;
+    border: none;
+    background: transparent;
+    color: #ddd;
+    max-width: 96vw;
+    max-height: 96dvh;
+    overflow: hidden;
+}
+
+.lightbox[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.lightbox::backdrop { background: rgba(0, 0, 0, 0.9); }
+
+.lightbox img {
+    width: min(1280px, 94vw);
+    height: min(720px, 80dvh);
+    object-fit: contain;
+}
+
+.lightbox-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    font-size: 0.85rem;
+}

@@ -12,6 +12,24 @@
         {
             <span class="score">★ @(Anime.Score)</span>
         }
+        @if (Rank is not null)
+        {
+            <span class="rank">#@Rank</span>
+        }
+        <div class="peek" aria-hidden="true">
+            @if (Anime.Studios.Count > 0)
+            {
+                <strong>@string.Join(", ", Anime.Studios)</strong>
+            }
+            @if (Anime.Genres.Count > 0)
+            {
+                <span class="genres">@string.Join(" · ", Anime.Genres.Take(3))</span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Anime.Description))
+            {
+                <p>@Anime.Description</p>
+            }
+        </div>
         <span class="play"><YomiIcon Name="play" /></span>
     </div>
     <div class="poster-info">
@@ -36,4 +54,7 @@
 @code {
     [Parameter, EditorRequired]
     public AnimeInfo Anime { get; set; } = default!;
+
+    [Parameter]
+    public int? Rank { get; set; }
 }

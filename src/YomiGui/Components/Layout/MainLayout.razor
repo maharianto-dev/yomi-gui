@@ -1,5 +1,5 @@
 ﻿@inherits LayoutComponentBase
-@implements IDisposable
+@implements IAsyncDisposable
 @inject NavigationManager Navigation
 @inject SettingsStore Settings
 @inject WallpaperStore Wallpapers
@@ -7,38 +7,53 @@
 
 <AccentManager />
 
-<div class="home-container">
+<div class="home-container @(_phone == true ? "is-phone" : "")">
     @* Two layers so wallpapers cross-fade between sections. *@
     <div class="bg-layer @(_firstActive ? "active" : "")" style="@Background(_first)"></div>
     <div class="bg-layer @(_firstActive ? "" : "active")" style="@Background(_second)"></div>
 
-    <aside class="left-container">
-        <div class="left-bg-overlay"></div>
+    @if (_phone == false)
+    {
+        <aside class="left-container">
+            <div class="left-bg-overlay"></div>
 
-        <a class="brand" href=""><YomiLogo /></a>
+            <a class="brand" href=""><YomiLogo /></a>
 
-        <nav class="menubutton-container" aria-label="Main">
-            <a class="@Menu("dashboard")" href="">Dashboard</a>
-            <div class="separator"></div>
-            <a class="@Menu("anime")" href="anime">Anime</a>
-            <a class="@Menu("history")" href="history">History</a>
-            <a class="@Menu("downloads")" href="downloads">Downloads</a>
-            <div class="separator"></div>
-            <a class="@Menu("settings")" href="settings">Settings</a>
-        </nav>
+            <nav class="menubutton-container" aria-label="Main">
+                <a class="@Menu("dashboard")" href="">Dashboard</a>
+                <div class="separator"></div>
+                <a class="@Menu("anime")" href="anime">Anime</a>
+                <a class="@Menu("history")" href="history">History</a>
+                <a class="@Menu("downloads")" href="downloads">Downloads</a>
+                <div class="separator"></div>
+                <a class="@Menu("settings")" href="settings">Settings</a>
+            </nav>
 
-        <div class="backstage-link-container">
-            <a class="backstage-link @(_section == "backstage" ? "active" : "")" href="backstage">backstage</a>
-        </div>
-    </aside>
+            <div class="backstage-link-container">
+                <a class="backstage-link @(_section == "backstage" ? "active" : "")" href="backstage">backstage</a>
+            </div>
+        </aside>
+    }
 
     <div class="right-container">
         <div class="right-bg-overlay"></div>
         <main class="right-content" id="right-content">
-            @Body
+            @* Nothing is drawn until the browser has said which layout it needs. The pages stay in place when
+               that changes, so only their markup differs. *@
+            @if (_phone is { } phone)
+            {
+                <CascadingValue Name="IsPhone" Value="phone">
+                    @Body
+                </CascadingValue>
+            }
         </main>
         <NowPlayingBar />
     </div>
+
+    @if (_phone == true && !_immersive)
+    {
+        <PhoneTabBar Section="@_section" />
+    }
 </div>
 
 @code {
@@ -46,10 +61,14 @@
     private string? _first;
     private string? _second;
     private bool _firstActive = true;
+    private bool? _phone;
+    private bool _immersive;
+    private DotNetObjectReference<MainLayout>? _self;
 
     protected override void OnInitialized()
     {
         _section = Section(Navigation.Uri);
+        _immersive = Immersive(Navigation.Uri);
         _first = Wallpapers.Url(_section);
         Navigation.LocationChanged += OnLocationChanged;
         Settings.Changed += OnSettingsChanged;
@@ -72,6 +91,28 @@
         };
     }
 
+    // A single title and the player have their own bar at the bottom on a phone.
+    private bool Immersive(string uri)
+    {
+        var parts = Navigation.ToBaseRelativePath(uri).Split('?', '#')[0].Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts is ["watch", ..] or ["anime", _];
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        _phone = await JS.InvokeAsync<bool>("yomi.phone.watch", _self);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public Task OnPhoneChanged(bool phone) => InvokeAsync(() =>
+    {
+        _phone = phone;
+        StateHasChanged();
+    });
+
     private string Menu(string section) => _section == section ? "menubutton active" : "menubutton";
 
     private static string Background(string? url) => url is null ? "" : $"background-image: url('{url}')";
@@ -79,6 +120,7 @@
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(async () =>
     {
         var section = Section(e.Location);
+        _immersive = Immersive(e.Location);
         if (section != _section)
         {
             _section = section;
@@ -103,9 +145,19 @@
         _firstActive = !_firstActive;
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= OnLocationChanged;
         Settings.Changed -= OnSettingsChanged;
+        try
+        {
+            await JS.InvokeVoidAsync("yomi.phone.unwatch");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or OperationCanceledException)
+        {
+            // The page is already gone.
+        }
+
+        _self?.Dispose();
     }
 }

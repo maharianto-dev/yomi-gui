@@ -1,0 +1,24 @@
+@* The desktop side menu, laid along the bottom: the same accent line and end dots. History and downloads share Library. *@
+<nav class="m-tabs" aria-label="Main">
+    @foreach (var tab in Tabs)
+    {
+        var active = tab.Sections.Contains(Section);
+        <a class="m-tab @(active ? "active" : "")" href="@tab.Href" aria-current="@(active ? "page" : null)">
+            <YomiIcon Name="@tab.Icon" />
+            <span>@tab.Label</span>
+        </a>
+    }
+</nav>
+
+@code {
+    private static readonly (string Label, string Href, string Icon, string[] Sections)[] Tabs =
+    [
+        ("Home", "", "home", ["dashboard"]),
+        ("Discover", "anime", "discover", ["anime"]),
+        ("Library", "history", "library", ["history", "downloads"]),
+        ("Settings", "settings", "sliders", ["settings", "backstage"]),
+    ];
+
+    [Parameter, EditorRequired]
+    public string Section { get; set; } = "";
+}

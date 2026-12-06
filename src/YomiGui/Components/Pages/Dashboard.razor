@@ -8,6 +8,85 @@
 
 <PageTitle>Dashboard · Yomi</PageTitle>
 
+@if (IsPhone)
+{
+    <div class="m-page">
+        <div class="m-home-top">
+            <a href="" aria-label="Yomi home"><YomiLogo /></a>
+            <div class="m-segment" role="group" aria-label="Audio">
+                <button type="button" class="m-hit @(Settings.Current.Mode == "sub" ? "active" : "")" @onclick='() => SetMode("sub")'>Sub</button>
+                <button type="button" class="m-hit @(Settings.Current.Mode == "dub" ? "active" : "")" @onclick='() => SetMode("dub")'>Dub</button>
+            </div>
+        </div>
+
+        <div class="m-stack m-home">
+            <form class="m-search m-inset" @onsubmit="Search">
+                <YomiIcon Name="search" />
+                <input type="search" enterkeyhint="search" placeholder="Search anime title" aria-label="Search anime" @bind="_query" @bind:event="oninput" />
+            </form>
+
+            <section class="m-section">
+                <div class="m-section-head">
+                    <h2>Continue watching</h2>
+                    @if (_history.Count > 0)
+                    {
+                        <a class="m-hit" href="history">History</a>
+                    }
+                </div>
+                @if (_error is not null)
+                {
+                    <div class="m-inset">
+                        <StatusNote Kind="error" Message="@_error">
+                            <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
+                        </StatusNote>
+                    </div>
+                }
+                @if (_history.Count == 0)
+                {
+                    <div class="m-card m-inset m-empty">Episodes you watch show up here.</div>
+                }
+                else
+                {
+                    <div class="m-resume">
+                        @foreach (var entry in _history.Take(6))
+                        {
+                            var anime = Find(entry);
+                            var next = NextEpisode(entry, anime);
+                            var link = anime is null ? "history" : $"anime/{anime.Id}";
+                            <article class="m-card m-vhs" @key="entry.AnimeId">
+                                <a class="m-vhs-top" href="@link" aria-label="@entry.Title">
+                                    <img class="m-vhs-tape" src="images/vhs_tape.png" alt="" />
+                                    <img class="m-vhs-sleeve" src="@(anime?.BannerUrl ?? anime?.CoverUrl ?? "images/empty_thumbnail.svg")" alt="" loading="lazy" />
+                                </a>
+                                <div class="m-vhs-foot">
+                                    <a class="m-item-main" href="@link">
+                                        <span class="m-item-title">@entry.Title</span>
+                                        <span class="m-item-accent">Last watched: episode @entry.Episode</span>
+                                    </a>
+                                    @if (anime is not null && next is { } number)
+                                    {
+                                        <button type="button" class="m-btn small m-hit" @onclick="() => Play.Play(anime, [number], Settings.Current.Mode)"><YomiIcon Name="play" /> Ep @number</button>
+                                    }
+                                    else if (anime is not null)
+                                    {
+                                        <span class="pill ready">Caught up</span>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+
+            <RankingShelf Title="Popular This Season" View="now" Sort="popularity" />
+            <RankingShelf Title="Trending Now" View="all" Sort="trending" />
+            <RankingShelf Title="Top Rated of All Time" View="all" Sort="score" />
+            <RankingShelf Title="Coming Next Season" View="next1" Sort="popularity" />
+        </div>
+    </div>
+}
+else
+{
 <div class="tab-content">
     <div class="header">
         <h1>Dashboard</h1>
@@ -43,6 +122,9 @@
         </section>
 
         <section class="glass-card">
+            <StatusNote Kind="error" Message="@_error">
+                <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
+            </StatusNote>
             <div class="section-head">
                 <h2 class="section-title">Continue Watching</h2>
                 @if (_history.Count > 0)
@@ -81,36 +163,24 @@
             }
         </section>
 
-        <section class="glass-card">
-            <h2 class="section-title">Trending Now</h2>
-            <StatusNote Kind="error" Message="@_error">
-                <button class="action-btn quiet" @onclick="LoadAsync">Retry</button>
-            </StatusNote>
-            @if (_trending is null && _error is null)
-            {
-                <Loader Text="Asking AniList..." />
-            }
-            else if (_trending is not null)
-            {
-                <div class="poster-grid">
-                    @foreach (var anime in _trending)
-                    {
-                        <PosterCard @key="anime.Id" Anime="anime" />
-                    }
-                </div>
-            }
-        </section>
+        <RankingShelf Title="Popular This Season" View="now" Sort="popularity" />
+        <RankingShelf Title="Trending Now" View="all" Sort="trending" />
+        <RankingShelf Title="Top Rated of All Time" View="all" Sort="score" />
+        <RankingShelf Title="Coming Next Season" View="next1" Sort="popularity" />
 
         <div class="version-info">Yomi v@(AppInfo.Version)</div>
     </div>
 </div>
+}
 
 @code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
     private string _query = "";
     private string? _error;
     private IReadOnlyList<HistoryEntry> _history = [];
     private IReadOnlyDictionary<int, AnimeInfo> _historyInfo = new Dictionary<int, AnimeInfo>();
-    private IReadOnlyList<AnimeInfo>? _trending;
 
     protected override void OnInitialized()
     {
@@ -126,7 +196,6 @@
         try
         {
             await LoadHistoryInfoAsync();
-            _trending = await AniList.TrendingAsync();
         }
         catch (YomiException ex)
         {

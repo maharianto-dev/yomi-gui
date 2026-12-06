@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using YomiGui.Services;
+using YomiGui.Services.SignIn;
 
 namespace YomiGui.Launcher;
 
@@ -85,6 +86,7 @@ public sealed class TerminalLauncher
         var downloads = services.GetRequiredService<DownloadManager>();
         var player = services.GetRequiredService<ExternalPlayerService>();
         var library = services.GetRequiredService<LibraryStore>();
+        var signIn = services.GetRequiredService<SignInStore>();
         var stopping = services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
         var address = BrowseAddress(services.GetRequiredService<IServer>());
 
@@ -92,6 +94,7 @@ public sealed class TerminalLauncher
         var noticeUntil = TimeSpan.Zero;
         string? notice = null;
         var confirmQuit = TimeSpan.Zero;
+        var confirmReset = TimeSpan.Zero;
         var showLog = false;
         var drawn = "";
 
@@ -137,6 +140,23 @@ public sealed class TerminalLauncher
                         case ConsoleKey.S:
                             player.Stop();
                             break;
+                        case ConsoleKey.R:
+                            if (!signIn.Required)
+                            {
+                                Say(signIn.ResetPending ? "Already reset. Press O to choose a new password." : "No password is set.");
+                            }
+                            else if (clock.Elapsed >= confirmReset)
+                            {
+                                confirmReset = clock.Elapsed + TimeSpan.FromSeconds(5);
+                                Say("Press R again to reset the password.");
+                            }
+                            else
+                            {
+                                confirmReset = TimeSpan.Zero;
+                                Say(ResetPassword(signIn));
+                            }
+
+                            break;
                     }
                 }
 
@@ -148,6 +168,8 @@ public sealed class TerminalLauncher
                     DownloadFolder = settings.DownloadFolder,
                     Uptime = clock.Elapsed,
                     History = history.Count == 0 ? "Nothing watched yet" : $"{history.Count} series · last {history[^1].Title}, ep {history[^1].Episode}",
+                    PasswordSet = signIn.Required,
+                    PasswordReset = signIn.ResetPending,
                     Playback = player.Current,
                     Downloads = downloads.Jobs,
                     Log = Log.Recent(10),
@@ -174,6 +196,19 @@ public sealed class TerminalLauncher
         {
             Console.TreatControlCAsInput = false;
             Console.Write(LeaveScreen);
+        }
+    }
+
+    private static string ResetPassword(SignInStore signIn)
+    {
+        try
+        {
+            signIn.Reset();
+            return "Password reset. Press O to choose a new one.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"Could not reset the password: {TerminalText.Clean(ex.Message)}";
         }
     }
 

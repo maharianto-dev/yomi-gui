@@ -1,0 +1,71 @@
+@using YomiGui.Services.SignIn
+@* A plain page rendered once on the server: nothing of the app is reachable before signing in. *@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>Sign in · Yomi</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="YomiGui.styles.css" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+</head>
+
+<body>
+    <main class="signin-screen">
+        <div class="signin-card">
+            <YomiLogo Large />
+
+            @if (NoPassword)
+            {
+                <h1>Not open to other devices</h1>
+                <p>Yomi has no password yet, so it only answers the computer it runs on.</p>
+                <p>On that computer, open <strong>http://localhost:5230</strong> and set one under <strong>Settings → Sign-in</strong>.</p>
+            }
+            else if (Choosing)
+            {
+                <p>Your password was reset. Choose a new one.</p>
+                @if (Error is not null)
+                {
+                    <p class="signin-error" role="alert">@Error</p>
+                }
+                <form method="post" action="new-password">
+                    <AntiforgeryToken />
+                    <input type="text" name="username" value="yomi" autocomplete="username" hidden />
+                    <input class="pill-input" type="password" name="password" aria-label="New password" placeholder="New password, at least @SignInStore.MinimumLength characters" autocomplete="new-password" minlength="@SignInStore.MinimumLength" maxlength="@SignInStore.MaximumLength" required autofocus />
+                    <input class="pill-input" type="password" name="repeat" aria-label="Repeat new password" placeholder="Repeat new password" autocomplete="new-password" maxlength="@SignInStore.MaximumLength" required />
+                    <button class="action-btn gold" type="submit">Save Password</button>
+                </form>
+            }
+            else
+            {
+                <p>Enter your password to continue.</p>
+                @if (Error is not null)
+                {
+                    <p class="signin-error" role="alert">@Error</p>
+                }
+                <form method="post" action="login">
+                    <AntiforgeryToken />
+                    <input type="text" name="username" value="yomi" autocomplete="username" hidden />
+                    <input class="pill-input" type="password" name="password" aria-label="Password" placeholder="Password" autocomplete="current-password" maxlength="200" required autofocus />
+                    <button class="action-btn gold" type="submit">Sign In</button>
+                </form>
+            }
+        </div>
+    </main>
+</body>
+
+</html>
+
+@code {
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public bool NoPassword { get; set; }
+
+    [Parameter]
+    public bool Choosing { get; set; }
+}

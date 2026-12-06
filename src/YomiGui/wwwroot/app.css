@@ -290,6 +290,8 @@ input[type="checkbox"] { accent-color: var(--accent-base); }
 
 /* ===== Poster grid ===== */
 .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1.5rem; }
+/* Two covers abreast on phones, rather than one that fills the screen. */
+@media (max-width: 560px) { .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; } }
 
 /* ===== VHS cards ===== */
 .vhs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 1.5rem; }
