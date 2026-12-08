@@ -6,6 +6,7 @@
 @inject IJSRuntime JS
 
 <AccentManager />
+<ToastHost />
 
 <div class="home-container @(_phone == true ? "is-phone" : "")">
     @* Two layers so wallpapers cross-fade between sections. *@
@@ -26,6 +27,7 @@
                 <a class="@Menu("watchlist")" href="watchlist">Watchlist</a>
                 <a class="@Menu("history")" href="history">History</a>
                 <a class="@Menu("downloads")" href="downloads">Downloads</a>
+                <a class="@Menu("notifications")" href="notifications">Notifications<NotificationBadge /></a>
                 <div class="separator"></div>
                 <a class="@Menu("settings")" href="settings">Settings</a>
             </nav>

@@ -6,6 +6,10 @@
         <a class="m-tab @(active ? "active" : "")" href="@tab.Href" aria-current="@(active ? "page" : null)">
             <YomiIcon Name="@tab.Icon" />
             <span>@tab.Label</span>
+            @if (tab.Href == "history")
+            {
+                <NotificationBadge />
+            }
         </a>
     }
 </nav>
@@ -16,7 +20,7 @@
         ("Home", "", "home", ["dashboard"]),
         ("Discover", "anime", "discover", ["anime"]),
         ("Watchlist", "watchlist", "list", ["watchlist"]),
-        ("Library", "history", "library", ["history", "downloads"]),
+        ("Library", "history", "library", ["history", "downloads", "notifications"]),
         ("Settings", "settings", "sliders", ["settings", "backstage"]),
     ];
 

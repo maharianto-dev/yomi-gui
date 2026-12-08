@@ -1,0 +1,17 @@
+@implements IDisposable
+@using YomiGui.Services.Notifications
+@inject NotificationCenter Center
+
+@if (Center.UnreadCount > 0)
+{
+    var count = Center.UnreadCount;
+    <span class="nav-badge" data-testid="notification-badge" aria-label="@($"{count} unread")">@count</span>
+}
+
+@code {
+    protected override void OnInitialized() => Center.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Center.Changed -= OnChanged;
+}

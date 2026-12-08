@@ -1,0 +1,53 @@
+@implements IDisposable
+@using YomiGui.Services.Notifications
+@inject ToastService Toasts
+@inject NotificationCenter Center
+@inject NavigationManager Navigation
+
+<div class="toast-host" aria-live="polite">
+    @foreach (var n in Toasts.Visible)
+    {
+        <div class="toast @KindClass(n)" role="status" data-testid="toast">
+            <button class="toast-body" @onclick="() => Open(n)">
+                <strong>@n.Title</strong>
+                @if (n.Body is { } body)
+                {
+                    <span>@body</span>
+                }
+            </button>
+            <button class="toast-close" aria-label="Dismiss notification" @onclick="() => Toasts.Dismiss(n.Id)">×</button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Toasts.Changed += OnChanged;
+    }
+
+    public void Dispose()
+    {
+        Toasts.Changed -= OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void Open(Notification n)
+    {
+        Center.MarkRead(n.Id);
+        Toasts.Dismiss(n.Id);
+        if (n.Link is { } link)
+        {
+            Navigation.NavigateTo(link);
+        }
+    }
+
+    private static string KindClass(Notification n) => n.Kind switch
+    {
+        NotificationKind.Error => "error",
+        NotificationKind.NewEpisode => "episode",
+        NotificationKind.Download => "download",
+        _ => "info",
+    };
+}
