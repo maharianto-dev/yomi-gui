@@ -60,4 +60,8 @@ public sealed record RankingView(string Key, string Label, string DefaultSort, S
 }
 
 /// <summary>One page of a ranking. The warning is set when saved results stand in for fresh ones.</summary>
-public sealed record RankingPage(IReadOnlyList<AnimeInfo> Items, bool HasNext, string? Warning = null);
+public sealed record RankingPage(IReadOnlyList<AnimeInfo> Items, bool HasNext, string? Warning = null)
+{
+    /// <summary>How many titles one ranking page holds.</summary>
+    public const int Size = 24;
+}

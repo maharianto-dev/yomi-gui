@@ -14,8 +14,6 @@ public sealed partial class AniListClient(HttpClient http, IMemoryCache cache) :
         "episodes nextAiringEpisode { episode airingAt } status seasonYear startDate { year } format averageScore genres " +
         "popularity siteUrl trailer { id site thumbnail } studios(isMain: true) { nodes { name } }";
 
-    public const int RankingPageSize = 24;
-
     // As in Yomi Recommends: rankings are reused for six hours and title extras for a day.
     private static readonly TimeSpan RankingLifetime = TimeSpan.FromHours(6);
     private static readonly TimeSpan ExtrasLifetime = TimeSpan.FromDays(1);
@@ -58,7 +56,7 @@ public sealed partial class AniListClient(HttpClient http, IMemoryCache cache) :
     {
         var season = view.Season is null ? "" : ", season: $season, seasonYear: $seasonYear";
         var declared = view.Season is null ? "" : ", $season: MediaSeason, $seasonYear: Int";
-        var query = $"query ($page: Int, $sort: [MediaSort]{declared}) {{ Page(page: $page, perPage: {RankingPageSize}) {{ pageInfo {{ hasNextPage }} " +
+        var query = $"query ($page: Int, $sort: [MediaSort]{declared}) {{ Page(page: $page, perPage: {RankingPage.Size}) {{ pageInfo {{ hasNextPage }} " +
             $"media(type: ANIME, sort: $sort, isAdult: false, format_not_in: [MUSIC]{season}) {{ {Fields} }} }} }}";
         var variables = new Dictionary<string, object> { ["page"] = page, ["sort"] = sort.AniList };
         if (view.Season is not null)
