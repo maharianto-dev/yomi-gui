@@ -7,7 +7,7 @@ namespace YomiGui.Launcher;
 public static class TerminalText
 {
     /// <summary>Drops control characters, so a title can never send escape sequences to the terminal.</summary>
-    public static string Clean(string text) => new(text.Where(c => !char.IsControl(c)).ToArray());
+    public static string Clean(string text) => new([.. text.Where(c => !char.IsControl(c))]);
 
     public static int Width(string text)
     {

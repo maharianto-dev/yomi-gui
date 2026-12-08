@@ -1,7 +1,7 @@
 @page "/watch/{Id:int}/{Episode:int}"
 @implements IAsyncDisposable
 @inject NavigationManager Navigation
-@inject AniListClient AniList
+@inject IAniListClient AniList
 @inject SettingsStore Settings
 @inject LibraryStore Library
 @inject PlayCoordinator Play

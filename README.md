@@ -263,6 +263,23 @@ dotnet build
 
 If playback stops working because a provider changed, start with `ProviderOptions.cs`, `ProviderClient.cs`, and `Services/Streaming/`. Provider fixes made in yomi-cli are not picked up automatically and must be ported.
 
+### Lint
+
+```sh
+dotnet format YomiGui.slnx --verify-no-changes
+dotnet build YomiGui.slnx   # analyzer and style warnings are errors
+```
+
+### End-to-end tests
+
+Local only (`tests/` is not published). Needs the ASP.NET Core 10 runtime. The first run downloads Chromium for Playwright.
+
+```sh
+dotnet test tests/YomiGui.E2E
+```
+
+The fixture starts Yomi in-process on a free port with a temporary `YOMI_GUI_CONFIG_DIR` and a fake AniList client, so tests never touch your settings or the network.
+
 ## Disclaimer
 
 Yomi only requests and plays resources supplied by external websites. It does not host or distribute video or subtitle files. It is not affiliated with any of the services it contacts. Use the software only where permitted by applicable law and the terms of the services involved. The software is provided without warranty; see [LICENSE](LICENSE).

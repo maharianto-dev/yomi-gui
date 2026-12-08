@@ -14,7 +14,7 @@ public sealed class LauncherLog : ILoggerProvider
 
     public IReadOnlyList<string> Recent(int count)
     {
-        lock (_gate) { return _lines.TakeLast(count).ToList(); }
+        lock (_gate) { return [.. _lines.TakeLast(count)]; }
     }
 
     public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName[(categoryName.LastIndexOf('.') + 1)..]);

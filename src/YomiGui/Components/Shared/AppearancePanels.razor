@@ -38,12 +38,12 @@
                 {
                     <img class="bg-preview" src="@url" alt="" />
                 }
-                <span class="tab-name">@section</span>
+                <span class="tab-name">@(section)</span>
                 <InputFile class="bg-file" accept="image/jpeg,image/png,image/webp" OnChange="e => SetWallpaperAsync(section, e)" />
             </label>
             @if (url is not null)
             {
-                <button class="icon-button" aria-label="Remove @section wallpaper" @onclick="() => Remove(section)"><YomiIcon Name="close" /></button>
+                <button class="icon-button" aria-label="Remove @(section) wallpaper" @onclick="() => Remove(section)"><YomiIcon Name="close" /></button>
             }
         </div>
     }

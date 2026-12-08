@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
@@ -8,14 +7,12 @@ using YomiGui.Models;
 namespace YomiGui.Services;
 
 /// <summary>Anime metadata from AniList.</summary>
-public sealed partial class AniListClient(HttpClient http, IMemoryCache cache)
+public sealed partial class AniListClient(HttpClient http, IMemoryCache cache) : IAniListClient
 {
     private const string Fields =
         "id idMal title { romaji english native } coverImage { extraLarge large } bannerImage description(asHtml: false) " +
         "episodes nextAiringEpisode { episode airingAt } status seasonYear startDate { year } format averageScore genres " +
         "popularity siteUrl trailer { id site thumbnail } studios(isMain: true) { nodes { name } }";
-
-    public const int RankingPageSize = 24;
 
     // As in Yomi Recommends: rankings are reused for six hours and title extras for a day.
     private static readonly TimeSpan RankingLifetime = TimeSpan.FromHours(6);
@@ -59,7 +56,7 @@ public sealed partial class AniListClient(HttpClient http, IMemoryCache cache)
     {
         var season = view.Season is null ? "" : ", season: $season, seasonYear: $seasonYear";
         var declared = view.Season is null ? "" : ", $season: MediaSeason, $seasonYear: Int";
-        var query = $"query ($page: Int, $sort: [MediaSort]{declared}) {{ Page(page: $page, perPage: {RankingPageSize}) {{ pageInfo {{ hasNextPage }} " +
+        var query = $"query ($page: Int, $sort: [MediaSort]{declared}) {{ Page(page: $page, perPage: {RankingPage.Size}) {{ pageInfo {{ hasNextPage }} " +
             $"media(type: ANIME, sort: $sort, isAdult: false, format_not_in: [MUSIC]{season}) {{ {Fields} }} }} }}";
         var variables = new Dictionary<string, object> { ["page"] = page, ["sort"] = sort.AniList };
         if (view.Season is not null)
@@ -76,7 +73,7 @@ public sealed partial class AniListClient(HttpClient http, IMemoryCache cache)
             {
                 var data = (await SendAsync<Response>(query, variables, cancellationToken))?.Data?.Page
                     ?? throw new YomiException("AniList sent an answer Yomi does not understand.");
-                return new RankingPage((data.Media ?? []).Select(Map).ToList(), data.PageInfo?.HasNextPage ?? false);
+                return new RankingPage([.. (data.Media ?? []).Select(Map)], data.PageInfo?.HasNextPage ?? false);
             });
         return result with { Warning = warning };
     }

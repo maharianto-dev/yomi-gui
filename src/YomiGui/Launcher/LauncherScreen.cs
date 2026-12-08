@@ -95,7 +95,7 @@ public sealed class LauncherScreen(bool color)
 
         // When the window is short the key help must stay visible, so lines are dropped from the top.
         var limit = Math.Max(height - 1, 1);
-        return lines.Count <= limit ? lines : lines.Skip(lines.Count - limit).ToList();
+        return lines.Count <= limit ? lines : [.. lines.Skip(lines.Count - limit)];
     }
 
     private List<string> Activity(LauncherState state, int inner, string accent)

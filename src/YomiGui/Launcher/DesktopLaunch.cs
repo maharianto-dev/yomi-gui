@@ -26,8 +26,10 @@ public static class DesktopLaunch
         ("xterm", ["-e"]),
     ];
 
+    /// <param name="env">Reads an environment variable.</param>
     /// <param name="input">What standard input is connected to, such as "/dev/null" or "pipe:[1]".</param>
     /// <param name="output">The same for standard output.</param>
+    /// <param name="processId">This process's id.</param>
     public static bool Detected(Func<string, string?> env, string? input, string? output, int processId)
     {
         var graphical = !string.IsNullOrEmpty(env("WAYLAND_DISPLAY")) || !string.IsNullOrEmpty(env("DISPLAY"));

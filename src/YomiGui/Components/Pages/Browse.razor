@@ -1,7 +1,7 @@
 @page "/anime"
 @implements IDisposable
 @inject NavigationManager Navigation
-@inject AniListClient AniList
+@inject IAniListClient AniList
 
 <PageTitle>Anime · Yomi</PageTitle>
 
@@ -61,7 +61,7 @@
             else if (PhoneTitles is { } titles)
             {
                 var ranked = !Searching;
-                var first = (_page - 1) * AniListClient.RankingPageSize;
+                var first = (_page - 1) * RankingPage.Size;
                 if (_covers)
                 {
                     <div class="m-grid">
@@ -212,7 +212,7 @@ else
                         @for (var index = 0; index < _ranking.Items.Count; index++)
                         {
                             var anime = _ranking.Items[index];
-                            <PosterCard @key="anime.Id" Anime="anime" Rank="(_page - 1) * AniListClient.RankingPageSize + index + 1" />
+                            <PosterCard @key="anime.Id" Anime="anime" Rank="(_page - 1) * RankingPage.Size + index + 1" />
                         }
                     </div>
                 }

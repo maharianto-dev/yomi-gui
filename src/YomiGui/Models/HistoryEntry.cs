@@ -1,5 +1,3 @@
-using YomiGui.Services;
-
 namespace YomiGui.Models;
 
 /// <summary>One history line: episode, anime id and title, separated by tabs (the yomi-cli format).</summary>

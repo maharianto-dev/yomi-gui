@@ -40,7 +40,7 @@ public sealed class DownloadManager(
 
     public IReadOnlyList<DownloadJob> Jobs
     {
-        get { lock (_gate) { return _jobs.ToList(); } }
+        get { lock (_gate) { return [.. _jobs]; } }
     }
 
     /// <summary>Queues episodes and returns how many were new.</summary>

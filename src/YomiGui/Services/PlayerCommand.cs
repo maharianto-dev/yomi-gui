@@ -37,7 +37,7 @@ public sealed record LocalPlayer(string Program, IReadOnlyList<string> Prefix, P
             : text.Contains("vlc") ? PlayerKind.Vlc
             : PlayerKind.Other;
         var program = File.Exists(parts[0]) ? parts[0] : ExecutableFinder.Find(parts[0]) ?? throw Missing(parts[0]);
-        return new LocalPlayer(program, parts.Skip(1).ToList(), kind);
+        return new LocalPlayer(program, [.. parts.Skip(1)], kind);
     }
 
     /// <summary>Arguments for one episode. VLC takes the subtitle as a local file; the others take an address.</summary>
