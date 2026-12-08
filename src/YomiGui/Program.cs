@@ -8,6 +8,7 @@ using YomiGui.Services;
 using YomiGui.Services.Provider;
 using YomiGui.Services.SignIn;
 using YomiGui.Services.Streaming;
+using YomiGui.Services.Watchlist;
 
 var options = LaunchOptions.Parse(args);
 if (options.Help)
@@ -57,6 +58,8 @@ builder.Services.AddSingleton(paths);
 builder.Services.AddSingleton<InstanceControl>();
 builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<LibraryStore>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<WatchlistStore>();
 builder.Services.AddSingleton<ProviderClient>();
 builder.Services.AddSingleton<StreamResolver>();
 builder.Services.AddSingleton<StreamRelay>();
