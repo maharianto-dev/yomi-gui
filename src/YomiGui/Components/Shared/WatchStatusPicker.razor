@@ -1,0 +1,62 @@
+@using YomiGui.Services.Watchlist
+@implements IDisposable
+@inject WatchlistStore Watchlist
+@inject LibraryStore Library
+
+<div class="watch-picker" data-testid="watch-picker">
+    @if (Watchlist.Get(Anime.Id) is { } entry)
+    {
+        <div class="toggle-group" role="group" aria-label="Watchlist status">
+            @foreach (var status in Enum.GetValues<WatchStatus>())
+            {
+                var active = entry.Status == status;
+                <button type="button" class="toggle-btn @(active ? "active" : "")" aria-pressed="@active" @onclick="() => Set(status)">@status</button>
+            }
+        </div>
+        <button type="button" class="text-btn" @onclick="Remove">Remove from watchlist</button>
+        @if (SuggestCompleted)
+        {
+            <p class="suggest" role="status">You've watched the last episode. Mark Completed?
+                <button type="button" class="text-btn" @onclick="() => Set(WatchStatus.Completed)">Mark Completed</button>
+            </p>
+        }
+    }
+    else
+    {
+        <button type="button" class="@(IsPhone ? "m-btn" : "action-btn")" @onclick="Add">+ Add to watchlist</button>
+    }
+</div>
+
+@code {
+    /// <summary>The anime to manage on the watchlist.</summary>
+    [Parameter, EditorRequired]
+    public required AnimeInfo Anime { get; set; }
+
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Watchlist.Changed += OnStateChanged;
+        Library.Changed += OnStateChanged;
+    }
+
+    private bool SuggestCompleted =>
+        Watchlist.Get(Anime.Id)?.Status == WatchStatus.Watching
+        && Anime.Episodes is > 0
+        && Library.FindHistory(Anime.Id)?.EpisodeNumber >= Anime.Episodes;
+
+    private void Set(WatchStatus status) => Watchlist.SetStatus(Anime.Id, Anime.Title, Anime.CoverUrl, status);
+
+    private void Add() => Set(WatchStatus.Watching);
+
+    private void Remove() => Watchlist.Remove(Anime.Id);
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Watchlist.Changed -= OnStateChanged;
+        Library.Changed -= OnStateChanged;
+    }
+}

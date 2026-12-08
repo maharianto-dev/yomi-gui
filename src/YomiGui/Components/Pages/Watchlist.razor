@@ -1,0 +1,80 @@
+@page "/watchlist"
+@implements IDisposable
+@using YomiGui.Models
+@using YomiGui.Services.Watchlist
+@inject WatchlistStore Store
+
+<PageTitle>Watchlist · Yomi</PageTitle>
+
+@if (IsPhone)
+{
+    <div class="m-page">
+        <header class="m-head">
+            <h1>Watchlist</h1>
+        </header>
+        <div class="m-body">
+            @Body
+        </div>
+    </div>
+}
+else
+{
+    <div class="tab-content">
+        <div class="header">
+            <h1>Watchlist</h1>
+            <p>Track what you're watching</p>
+        </div>
+
+        <div class="page-body">
+            <section class="glass-card">
+                @Body
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
+    private WatchStatus _tab = WatchStatus.Watching;
+
+    protected override void OnInitialized() => Store.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Store.Changed -= OnStateChanged;
+
+    private RenderFragment Body => @<text>
+        @{
+            var all = Store.All;
+            var entries = all.Where(entry => entry.Status == _tab).ToList();
+        }
+        <div class="toggle-group" role="tablist" aria-label="Watchlist status">
+            @foreach (var status in Enum.GetValues<WatchStatus>())
+            {
+                var active = status == _tab;
+                <button type="button" role="tab" aria-selected="@active" class="toggle-btn @(active ? "active" : "")" @onclick="() => _tab = status">@status (@all.Count(entry => entry.Status == status))</button>
+            }
+        </div>
+
+        @if (entries.Count == 0)
+        {
+            <p class="empty">Nothing here yet. Add anime from their detail page.</p>
+        }
+        else
+        {
+            <ul class="watch-grid" role="tabpanel">
+                @foreach (var entry in entries)
+                {
+                    <li data-testid="watch-entry">
+                        <a href="anime/@entry.AniListId">
+                            <img src="@(entry.CoverUrl ?? "images/empty_cover.svg")" alt="" loading="lazy" />
+                            <span>@entry.Title</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </text>;
+}
