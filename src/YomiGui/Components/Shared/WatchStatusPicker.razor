@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject WatchlistStore Watchlist
 @inject LibraryStore Library
+@inject FeedStore Feeds
 
 <div class="watch-picker" data-testid="watch-picker">
     @if (Watchlist.Get(Anime.Id) is { } entry)
@@ -25,6 +26,22 @@
     {
         <button type="button" class="@(IsPhone ? "m-btn" : "action-btn")" @onclick="Add">+ Add to watchlist</button>
     }
+    @if (_prompt == FeedPrompt.Pause)
+    {
+        <div class="feed-prompt" role="alertdialog" aria-label="Pause feeds">
+            <span>Pause the RSS feed@(FeedNoun(ActiveFeeds)) for this anime?</span>
+            <button type="button" class="text-btn" @onclick="PauseFeeds">Pause feeds</button>
+            <button type="button" class="text-btn" @onclick="Dismiss">Keep active</button>
+        </div>
+    }
+    else if (_prompt == FeedPrompt.Delete)
+    {
+        <div class="feed-prompt" role="alertdialog" aria-label="Delete feeds">
+            <span>Also delete the RSS feed@(FeedNoun(Feeds.ForAnime(Anime.Id))) for this anime?</span>
+            <button type="button" class="text-btn" @onclick="DeleteFeeds">Delete feeds</button>
+            <button type="button" class="text-btn" @onclick="Dismiss">Keep feeds</button>
+        </div>
+    }
 </div>
 
 @code {
@@ -35,22 +52,70 @@
     [CascadingParameter(Name = "IsPhone")]
     public bool IsPhone { get; set; }
 
+    private enum FeedPrompt
+    {
+        None,
+        Pause,
+        Delete,
+    }
+
+    private FeedPrompt _prompt = FeedPrompt.None;
+
     protected override void OnInitialized()
     {
         Watchlist.Changed += OnStateChanged;
         Library.Changed += OnStateChanged;
+        Feeds.Changed += OnStateChanged;
     }
+
+    private IReadOnlyList<Feed> ActiveFeeds => Feeds.ForAnime(Anime.Id).Where(feed => feed.Active).ToList();
+
+    private static string FeedNoun(IReadOnlyList<Feed> feeds) => feeds.Count > 1 ? "s" : string.Empty;
 
     private bool SuggestCompleted =>
         Watchlist.Get(Anime.Id)?.Status == WatchStatus.Watching
         && Anime.Episodes is > 0
         && Library.FindHistory(Anime.Id)?.EpisodeNumber >= Anime.Episodes;
 
-    private void Set(WatchStatus status) => Watchlist.SetStatus(Anime.Id, Anime.Title, Anime.CoverUrl, status);
+    private void Set(WatchStatus status)
+    {
+        Watchlist.SetStatus(Anime.Id, Anime.Title, Anime.CoverUrl, status);
+        _prompt = status is WatchStatus.Watching
+            ? FeedPrompt.None
+            : ActiveFeeds.Count > 0
+                ? FeedPrompt.Pause
+                : FeedPrompt.None;
+    }
 
     private void Add() => Set(WatchStatus.Watching);
 
-    private void Remove() => Watchlist.Remove(Anime.Id);
+    private void Remove()
+    {
+        Watchlist.Remove(Anime.Id);
+        _prompt = Feeds.ForAnime(Anime.Id).Count > 0 ? FeedPrompt.Delete : FeedPrompt.None;
+    }
+
+    private void PauseFeeds()
+    {
+        foreach (Feed feed in ActiveFeeds)
+        {
+            Feeds.SetActive(feed.Id, false);
+        }
+
+        _prompt = FeedPrompt.None;
+    }
+
+    private void DeleteFeeds()
+    {
+        foreach (Feed feed in Feeds.ForAnime(Anime.Id).ToList())
+        {
+            Feeds.Remove(feed.Id);
+        }
+
+        _prompt = FeedPrompt.None;
+    }
+
+    private void Dismiss() => _prompt = FeedPrompt.None;
 
     private void OnStateChanged() => InvokeAsync(StateHasChanged);
 
@@ -58,5 +123,6 @@
     {
         Watchlist.Changed -= OnStateChanged;
         Library.Changed -= OnStateChanged;
+        Feeds.Changed -= OnStateChanged;
     }
 }

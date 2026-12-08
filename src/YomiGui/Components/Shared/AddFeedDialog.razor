@@ -1,0 +1,111 @@
+@implements IDisposable
+@inject FeedStore Feeds
+@inject WatchlistStore Watchlist
+@inject NavigationManager Navigation
+
+@if (_open)
+{
+    <div class="feed-overlay" @onclick="Close">
+        <div class="glass-card feed-dialog" role="dialog" aria-modal="true" aria-labelledby="add-feed-title" @onclick:stopPropagation @onkeydown="OnKeyDown">
+            <h2 id="add-feed-title" class="section-title">Add RSS feed</h2>
+            <FeedForm Draft="_draft" />
+            @if (_formError is not null)
+            {
+                <p class="form-error" role="alert">@_formError</p>
+            }
+            <div class="row feed-footer">
+                <button type="button" class="action-btn quiet" @onclick="Close">Cancel</button>
+                <span class="spacer"></span>
+                <button type="button" class="action-btn" disabled="@(!CanCreate)" @onclick="Create">Create feed</button>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @if (Existing is { } existing)
+    {
+        <a class="@(IsPhone ? "m-btn" : "action-btn outline")" href="feeds/@existing.Id">Open RSS feed</a>
+    }
+    else
+    {
+        <button type="button" class="@(IsPhone ? "m-btn" : "action-btn outline")" @onclick="Open">Add RSS feed</button>
+    }
+}
+
+@code {
+    /// <summary>The anime the feed is added for.</summary>
+    [Parameter, EditorRequired]
+    public required AnimeInfo Anime { get; set; }
+
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
+    private bool _open;
+    private FeedDraft _draft = new();
+    private string? _formError;
+
+    private Feed? Existing => Feeds.ForAnime(Anime.Id).Count == 0 ? null : Feeds.ForAnime(Anime.Id)[0];
+
+    private bool CanCreate => _draft.CleanQuery is not null;
+
+    protected override void OnInitialized()
+    {
+        Feeds.Changed += OnStateChanged;
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Feeds.Changed -= OnStateChanged;
+
+    private void Open()
+    {
+        _draft = new FeedDraft { Query = Anime.RomajiTitle ?? Anime.Title };
+        _open = true;
+    }
+
+    private void Close() => _open = false;
+
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            Close();
+        }
+    }
+
+    private void Create()
+    {
+        if (_draft.CleanQuery is not { } query)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = _draft.ToUrl();
+        }
+        catch (UriFormatException ex)
+        {
+            _formError = ex.Message;
+            return;
+        }
+
+        _formError = null;
+
+        if (Watchlist.Get(Anime.Id) is null)
+        {
+            Watchlist.SetStatus(Anime.Id, Anime.Title, Anime.CoverUrl, WatchStatus.Watching);
+        }
+
+        var feed = Feeds.Add(
+            Anime.Id,
+            Anime.Title,
+            query,
+            _draft.Language,
+            _draft.CleanGroup,
+            _draft.CleanResolution,
+            _draft.CleanRawUrl);
+        Navigation.NavigateTo($"feeds/{feed.Id}");
+    }
+}

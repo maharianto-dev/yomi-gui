@@ -1,0 +1,22 @@
+.form-error {
+    color: #ff6b6b;
+}
+
+.feed-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.feed-hint {
+    opacity: 0.7;
+    margin: 0.25rem 0 0.5rem;
+}
+
+.feed-advanced {
+    margin: 0.5rem 0;
+}
+
+    .feed-advanced summary {
+        cursor: pointer;
+    }
