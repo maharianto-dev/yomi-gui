@@ -1,0 +1,256 @@
+@page "/feeds/{Id:guid}"
+@implements IDisposable
+@inject FeedStore Feeds
+@inject FeedChecker Checker
+@inject NavigationManager Navigation
+
+<PageTitle>Feed</PageTitle>
+
+@{ var feed = Current; }
+@if (feed is null)
+{
+    <h1>Feed not found</h1>
+    <a href="feeds">Back to feeds</a>
+}
+else
+{
+    <div class="tab-content">
+        <div class="header">
+            <h1>@feed.Title</h1>
+            <div class="row">
+                <a href="anime/@feed.AniListId">Open anime</a>
+                <span class="pill @(feed.Active ? "accent" : "")">@(feed.Active ? "Active" : "Paused")</span>
+                <span class="section-desc">
+                    @(feed.LastCheckedAt is null ? "Not checked yet" : $"Checked {feed.LastCheckedAt.Value.LocalDateTime:yyyy-MM-dd HH:mm}")
+                </span>
+            </div>
+        </div>
+
+        <div class="page-body">
+            <div class="toolbar row">
+                <button type="button" class="action-btn" disabled="@_checking" @onclick="CheckNow">
+                    @(_checking ? "Checking…" : "Check now")
+                </button>
+                <button type="button" class="action-btn outline" @onclick="ToggleActive">
+                    @(feed.Active ? "Pause" : "Resume")
+                </button>
+                <button type="button" class="action-btn outline" @onclick="ToggleEdit">Edit</button>
+                <div class="spacer"></div>
+                @if (_confirmDelete)
+                {
+                    <div role="alertdialog" aria-label="Delete feed">
+                        Delete this feed?
+                        <button type="button" class="action-btn danger" @onclick="ConfirmDelete">Delete feed</button>
+                        <button type="button" class="text-btn" @onclick="() => _confirmDelete = false">Keep</button>
+                    </div>
+                }
+                else
+                {
+                    <button type="button" class="action-btn danger" @onclick="() => _confirmDelete = true">Delete</button>
+                }
+            </div>
+
+            @if (_error is not null)
+            {
+                <p class="form-error" role="alert">@_error</p>
+            }
+
+            @if (_result is not null)
+            {
+                <p role="status" data-testid="check-result">@_result</p>
+            }
+
+            @if (_editOpen && _draft is not null)
+            {
+                <section class="glass-card">
+                    <FeedForm Draft="_draft" />
+                    <div class="row">
+                        <button type="button" class="action-btn" disabled="@(_draft.CleanQuery is null)" @onclick="SaveChanges">Save changes</button>
+                        <button type="button" class="text-btn" @onclick="() => { _editOpen = false; _draft = null; }">Cancel</button>
+                    </div>
+                </section>
+            }
+
+            <section class="glass-card">
+                <h2 class="section-title">Releases</h2>
+                @if (_releases is null && _checking)
+                {
+                    <p class="section-desc">Checking…</p>
+                }
+                else if (_releases is null || _releases.Count == 0)
+                {
+                    <p class="section-desc">No releases found.</p>
+                }
+                else
+                {
+                    <ReleaseList Releases="_releases" Highlight="Release" />
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "release")]
+    public string? Release { get; set; }
+
+    private IReadOnlyList<Release>? _releases;
+    private bool _checking;
+    private string? _error;
+    private string? _result;
+    private bool _editOpen;
+    private FeedDraft? _draft;
+    private bool _confirmDelete;
+    private Guid _loadedId;
+    private CancellationTokenSource? _cts;
+
+    private Feed? Current => Feeds.Get(Id);
+
+    protected override void OnInitialized()
+    {
+        Feeds.Changed += OnStateChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            return;
+        }
+
+        _loadedId = Id;
+        _releases = Checker.Latest(Id);
+        _result = null;
+        _error = null;
+        _editOpen = false;
+        _draft = null;
+        _confirmDelete = false;
+
+        if (Feeds.Get(Id) is not null && _releases is null)
+        {
+            await RunCheckAsync();
+        }
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Feeds.Changed -= OnStateChanged;
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+
+    private async Task CheckNow() => await RunCheckAsync();
+
+    private async Task RunCheckAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        _checking = true;
+        _error = null;
+        try
+        {
+            var result = await Checker.CheckAsync(Id, _cts.Token);
+            _releases = result.Releases;
+            _result = result.NewEpisodes.Count == 0
+                ? "No new episodes."
+                : $"{result.NewEpisodes.Count} new episode(s): {string.Join(", ", result.NewEpisodes)}";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or FormatException or UriFormatException or TaskCanceledException)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    private void ToggleActive()
+    {
+        var feed = Feeds.Get(Id);
+        if (feed is not null)
+        {
+            Feeds.SetActive(Id, !feed.Active);
+        }
+    }
+
+    private void ToggleEdit()
+    {
+        var feed = Feeds.Get(Id);
+        if (feed is null)
+        {
+            return;
+        }
+
+        _draft = FeedDraft.From(feed);
+        _editOpen = true;
+    }
+
+    private async Task SaveChanges()
+    {
+        if (_draft is not { } draft)
+        {
+            return;
+        }
+
+        if (Feeds.Get(Id) is not { } current)
+        {
+            return;
+        }
+
+        if (draft.CleanQuery is not { } query)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = draft.ToUrl();
+        }
+        catch (UriFormatException ex)
+        {
+            _error = ex.Message;
+            return;
+        }
+
+        _error = null;
+
+        var searchChanged =
+            query != current.Query ||
+            draft.Language != current.Language ||
+            draft.CleanGroup != current.Group ||
+            draft.CleanResolution != current.Resolution ||
+            draft.CleanRawUrl != current.RawUrl;
+
+        Feeds.Update(Id, f => f with
+        {
+            Query = query,
+            Language = draft.Language,
+            Group = draft.CleanGroup,
+            Resolution = draft.CleanResolution,
+            RawUrl = draft.CleanRawUrl,
+            LastCheckedAt = searchChanged ? null : f.LastCheckedAt,
+            SeenGuids = searchChanged ? [] : f.SeenGuids,
+            SeenEpisodes = searchChanged ? [] : f.SeenEpisodes,
+        });
+        _editOpen = false;
+        _draft = null;
+
+        if (searchChanged)
+        {
+            await RunCheckAsync();
+        }
+    }
+
+    private void ConfirmDelete()
+    {
+        Feeds.Remove(Id);
+        Navigation.NavigateTo("feeds");
+    }
+}

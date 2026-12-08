@@ -1,0 +1,33 @@
+.releases {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.5rem;
+    border-left: 3px solid transparent;
+}
+
+li.highlight {
+    border-left-color: var(--accent-base);
+    background: var(--accent-subtle);
+}
+
+.release-title {
+    flex: 1 1 16rem;
+}
+
+.release-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0.75;
+    font-size: 0.85em;
+}

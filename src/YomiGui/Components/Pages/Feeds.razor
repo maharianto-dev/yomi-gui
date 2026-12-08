@@ -1,0 +1,62 @@
+@page "/feeds"
+@implements IDisposable
+@inject FeedStore Store
+
+<PageTitle>Feeds</PageTitle>
+
+<div class="tab-content">
+    <div class="header">
+        <h1>Feeds</h1>
+        <p>Track releases from your saved searches</p>
+    </div>
+
+    <div class="page-body">
+        @if (Store.All.Count == 0)
+        {
+            <section class="glass-card">
+                <p class="empty">No feeds yet. Open an anime and choose Add RSS feed.</p>
+            </section>
+        }
+        else
+        {
+            @foreach (var feed in Store.All)
+            {
+                <section class="glass-card feed-entry" data-testid="feed-entry">
+                    <div class="row">
+                        <a class="feed-title" href="feeds/@feed.Id">@feed.Title</a>
+                        <div class="spacer"></div>
+                        <span class="pill @(feed.Active ? "accent" : "")">@(feed.Active ? "Active" : "Paused")</span>
+                    </div>
+                    <p class="feed-query">@feed.Query · @FeedText.Language(feed.Language)@GroupSuffix(feed)</p>
+                    <p class="feed-checked">
+                        @(feed.LastCheckedAt is null ? "Not checked yet" : $"Checked {feed.LastCheckedAt.Value.LocalDateTime:yyyy-MM-dd HH:mm}")
+                    </p>
+                </section>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private static string GroupSuffix(Feed feed)
+    {
+        var parts = new List<string>();
+        if (feed.Group is not null)
+        {
+            parts.Add(feed.Group);
+        }
+
+        if (feed.Resolution is not null)
+        {
+            parts.Add(feed.Resolution);
+        }
+
+        return parts.Count == 0 ? "" : " · " + string.Join(" / ", parts);
+    }
+
+    protected override void OnInitialized() => Store.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Store.Changed -= OnStateChanged;
+}

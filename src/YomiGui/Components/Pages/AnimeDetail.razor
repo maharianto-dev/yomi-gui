@@ -58,6 +58,7 @@
 
             <div class="m-title-body">
                 <WatchStatusPicker Anime="_anime" />
+                <AddFeedDialog Anime="_anime" />
                 @if (Countdown is { } countdown)
                 {
                     <p class="m-item-accent">✦ Episode @_anime.NextEpisode airs @countdown</p>
@@ -256,6 +257,7 @@ else
                         }
                         <div class="row">
                             <WatchStatusPicker Anime="_anime" />
+                            <AddFeedDialog Anime="_anime" />
                             @if (Pictures.TrailerUrl(_anime) is { } trailer)
                             {
                                 <a class="action-btn" href="@trailer" target="_blank" rel="noopener noreferrer"><YomiIcon Name="play" /> Watch Trailer</a>

@@ -1,0 +1,98 @@
+@implements IDisposable
+@inject FeedChecker Checker
+<div class="feed-form" data-testid="feed-form">
+    <label class="field-label" for="feed-query">Search</label>
+    <input id="feed-query" class="pill-input" type="text" @bind="Draft.Query" placeholder="Anime title" />
+    <span class="field-label" id="feed-language-label">Language</span>
+    <div class="toggle-group" role="group" aria-labelledby="feed-language-label">
+        @foreach (var language in Enum.GetValues<FeedLanguage>())
+        {
+            var active = Draft.Language == language;
+            <button type="button" class="toggle-btn @(active ? "active" : "")" aria-pressed="@active" @onclick="() => Pick(language)">@FeedText.Language(language)</button>
+        }
+    </div>
+    <label class="field-label" for="feed-group">Release group</label>
+    <input id="feed-group" class="pill-input" type="text" @bind="Draft.Group" placeholder="Any group, e.g. SubsPlease" />
+    <span class="field-label" id="feed-resolution-label">Resolution</span>
+    <div class="toggle-group" role="group" aria-labelledby="feed-resolution-label">
+        @{
+            var anyActive = Draft.Resolution is null;
+        }
+        <button type="button" class="toggle-btn @(anyActive ? "active" : "")" aria-pressed="@anyActive" @onclick="() => PickResolution(null)">Any</button>
+        @foreach (var resolution in FeedText.Resolutions)
+        {
+            var active = Draft.Resolution == resolution;
+            <button type="button" class="toggle-btn @(active ? "active" : "")" aria-pressed="@active" @onclick="() => PickResolution(resolution)">@resolution</button>
+        }
+    </div>
+    <details class="feed-advanced">
+        <summary>Advanced</summary>
+        <label class="field-label" for="feed-raw-url">Raw RSS URL</label>
+        <input id="feed-raw-url" class="pill-input" type="text" @bind="Draft.RawUrl" placeholder="https://" />
+        <p class="feed-hint">Overrides the search above.</p>
+    </details>
+    <div class="row">
+        <button class="action-btn outline" type="button" disabled="@(_checking || Draft.CleanQuery is null && Draft.CleanRawUrl is null)" @onclick="Preview">@(_checking ? "Checking…" : "Preview releases")</button>
+    </div>
+    @if (_error is not null)
+    {
+        <p class="form-error" role="alert">@_error</p>
+    }
+    @if (_checked && _error is null)
+    {
+        @if (_preview.Count == 0)
+        {
+            <p>No releases match yet.</p>
+        }
+        else
+        {
+            <ReleaseList Releases="_preview" Limit="8" />
+        }
+    }
+</div>
+@code {
+    /// <summary>The draft being edited; changes are written straight into it.</summary>
+    [Parameter, EditorRequired]
+    public required FeedDraft Draft { get; set; }
+    private IReadOnlyList<Release> _preview = [];
+    private string? _error;
+    private bool _checking;
+    private bool _checked;
+    private CancellationTokenSource? _cts;
+    private void Pick(FeedLanguage language)
+    {
+        Draft.Language = language;
+    }
+    private void PickResolution(string? resolution)
+    {
+        Draft.Resolution = resolution;
+    }
+    private async Task Preview()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        _checking = true;
+        _error = null;
+        StateHasChanged();
+        try
+        {
+            _preview = await Checker.PreviewAsync(Draft.ToUrl(), _cts.Token);
+            _checked = true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or FormatException or UriFormatException or TaskCanceledException)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _checking = false;
+            StateHasChanged();
+        }
+    }
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

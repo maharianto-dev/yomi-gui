@@ -1,0 +1,24 @@
+.feed-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.feed-dialog {
+    max-width: 640px;
+    width: 92vw;
+    max-height: 88vh;
+    overflow: auto;
+}
+
+.feed-dialog button[disabled] {
+    opacity: 0.5;
+}
+
+.feed-footer {
+    margin-top: 1rem;
+}

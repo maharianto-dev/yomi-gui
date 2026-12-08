@@ -1,0 +1,42 @@
+
+<ul class="releases" data-testid="release-list">
+    @foreach (var release in Shown)
+    {
+        <li data-testid="release" class="@(release.Guid == Highlight ? "highlight" : "")">
+            <span class="release-title">@release.Title</span>
+            <span class="release-meta">
+                @if (release.Episode is { } episode)
+                {
+                    <span class="pill">Ep @episode</span>
+                }
+                <span>@FeedText.Size(release.Size)</span>
+                <span>▲ @release.Seeders</span>
+                <span>@release.PublishedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</span>
+            </span>
+            @if (Actions is not null)
+            {
+                @Actions(release)
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>Releases to render, in the order given.</summary>
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Release> Releases { get; set; }
+
+    /// <summary>Guid of the release to highlight, if any.</summary>
+    [Parameter]
+    public string? Highlight { get; set; }
+
+    /// <summary>Only render this many rows.</summary>
+    [Parameter]
+    public int? Limit { get; set; }
+
+    /// <summary>Extra controls rendered at the end of every row.</summary>
+    [Parameter]
+    public RenderFragment<Release>? Actions { get; set; }
+
+    private IEnumerable<Release> Shown => Limit is { } limit ? Releases.Take(limit) : Releases;
+}

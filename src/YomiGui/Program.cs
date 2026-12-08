@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting.StaticWebAssets;
 using YomiGui.Components;
 using YomiGui.Launcher;
 using YomiGui.Services;
+using YomiGui.Services.Feeds;
 using YomiGui.Services.Notifications;
 using YomiGui.Services.Provider;
 using YomiGui.Services.SignIn;
@@ -62,6 +63,9 @@ builder.Services.AddSingleton<LibraryStore>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<WatchlistStore>();
 builder.Services.AddSingleton<NotificationCenter>();
+builder.Services.AddSingleton<FeedStore>();
+builder.Services.AddSingleton<FeedChecker>();
+builder.Services.AddHostedService<FeedPollingService>();
 builder.Services.AddSingleton<ProviderClient>();
 builder.Services.AddSingleton<StreamResolver>();
 builder.Services.AddSingleton<StreamRelay>();
@@ -78,6 +82,16 @@ builder.Services.AddHttpClient<IAniListClient, AniListClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(20);
     client.DefaultRequestHeaders.UserAgent.ParseAdd("yomi-gui/1.0");
     client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
+
+builder.Services.AddHttpClient<IFeedSource, NyaaFeedSource>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("yomi-gui/1.0");
+})
+.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
 });
 
 builder.Services.AddHttpClient(ProviderOptions.HttpClientName, client =>
