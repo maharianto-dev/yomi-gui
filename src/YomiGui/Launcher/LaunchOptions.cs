@@ -20,6 +20,6 @@ public sealed record LaunchOptions(bool Plain, bool NoBrowser, bool Help, string
             Has("--plain"),
             Has("--no-browser"),
             Has("--help", "-h"),
-            arguments.Where(a => !own.Contains(a, StringComparer.OrdinalIgnoreCase)).ToArray());
+            [.. arguments.Where(a => !own.Contains(a, StringComparer.OrdinalIgnoreCase))]);
     }
 }

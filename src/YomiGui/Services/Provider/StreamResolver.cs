@@ -3,7 +3,7 @@ using YomiGui.Models;
 namespace YomiGui.Services.Provider;
 
 /// <summary>Turns an episode reference into the links to play, following the user's quality and subtitle choice.</summary>
-public sealed class StreamResolver(AniListClient aniList, ProviderClient provider, LibraryStore library)
+public sealed class StreamResolver(IAniListClient aniList, ProviderClient provider, LibraryStore library)
 {
     public async Task<StreamResolution> ResolveAsync(EpisodeRef episode, PlaybackOptions options, CancellationToken cancellationToken)
     {

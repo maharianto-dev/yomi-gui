@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
@@ -8,7 +7,7 @@ using YomiGui.Models;
 namespace YomiGui.Services;
 
 /// <summary>Anime metadata from AniList.</summary>
-public sealed partial class AniListClient(HttpClient http, IMemoryCache cache)
+public sealed partial class AniListClient(HttpClient http, IMemoryCache cache) : IAniListClient
 {
     private const string Fields =
         "id idMal title { romaji english native } coverImage { extraLarge large } bannerImage description(asHtml: false) " +
@@ -76,7 +75,7 @@ public sealed partial class AniListClient(HttpClient http, IMemoryCache cache)
             {
                 var data = (await SendAsync<Response>(query, variables, cancellationToken))?.Data?.Page
                     ?? throw new YomiException("AniList sent an answer Yomi does not understand.");
-                return new RankingPage((data.Media ?? []).Select(Map).ToList(), data.PageInfo?.HasNextPage ?? false);
+                return new RankingPage([.. (data.Media ?? []).Select(Map)], data.PageInfo?.HasNextPage ?? false);
             });
         return result with { Warning = warning };
     }

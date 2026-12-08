@@ -43,7 +43,7 @@ public sealed class PlayCoordinator(
 
     public void PlayExternally(AnimeInfo anime, IReadOnlyList<int> episodes, string mode, string? quality = null) =>
         player.Play(
-            episodes.Select(number => Episode(anime, number)).ToList(),
+            [.. episodes.Select(number => Episode(anime, number))],
             new PlaybackOptions(mode, quality ?? settings.Current.Quality));
 
     public int Download(AnimeInfo anime, IReadOnlyList<int> episodes, string mode, string? quality = null) =>

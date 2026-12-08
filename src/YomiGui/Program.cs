@@ -1,9 +1,9 @@
+using System.Net;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.StaticWebAssets;
 using YomiGui.Components;
 using YomiGui.Launcher;
-using System.Net;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.DataProtection;
 using YomiGui.Services;
 using YomiGui.Services.Provider;
 using YomiGui.Services.SignIn;
@@ -66,7 +66,7 @@ builder.Services.AddSingleton<DownloadManager>();
 builder.Services.AddHostedService(services => services.GetRequiredService<DownloadManager>());
 builder.Services.AddScoped<PlayCoordinator>();
 
-builder.Services.AddHttpClient<AniListClient>(client =>
+builder.Services.AddHttpClient<IAniListClient, AniListClient>(client =>
 {
     client.BaseAddress = new Uri("https://graphql.anilist.co");
     client.Timeout = TimeSpan.FromSeconds(20);

@@ -22,7 +22,7 @@ public sealed class LibraryStore
     {
         lock (_gate)
         {
-            return ReadLines(_paths.HistoryFile).Select(Parse).OfType<HistoryEntry>().ToList();
+            return [.. ReadLines(_paths.HistoryFile).Select(Parse).OfType<HistoryEntry>()];
         }
     }
 
@@ -51,7 +51,7 @@ public sealed class LibraryStore
     {
         lock (_gate)
         {
-            WriteHistory(ReadLines(_paths.HistoryFile).Where(line => Parse(line)?.AnimeId != animeId).ToList());
+            WriteHistory([.. ReadLines(_paths.HistoryFile).Where(line => Parse(line)?.AnimeId != animeId)]);
         }
 
         Changed?.Invoke();
