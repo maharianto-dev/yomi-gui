@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting.StaticWebAssets;
 using YomiGui.Components;
 using YomiGui.Launcher;
 using YomiGui.Services;
+using YomiGui.Services.Notifications;
 using YomiGui.Services.Provider;
 using YomiGui.Services.SignIn;
 using YomiGui.Services.Streaming;
@@ -60,6 +61,7 @@ builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<LibraryStore>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<WatchlistStore>();
+builder.Services.AddSingleton<NotificationCenter>();
 builder.Services.AddSingleton<ProviderClient>();
 builder.Services.AddSingleton<StreamResolver>();
 builder.Services.AddSingleton<StreamRelay>();
@@ -68,6 +70,7 @@ builder.Services.AddSingleton<ExternalPlayerService>();
 builder.Services.AddSingleton<DownloadManager>();
 builder.Services.AddHostedService(services => services.GetRequiredService<DownloadManager>());
 builder.Services.AddScoped<PlayCoordinator>();
+builder.Services.AddScoped<ToastService>();
 
 builder.Services.AddHttpClient<IAniListClient, AniListClient>(client =>
 {

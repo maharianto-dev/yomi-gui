@@ -1,0 +1,83 @@
+@page "/notifications"
+@implements IDisposable
+@using YomiGui.Services.Notifications
+@inject NotificationCenter Center
+@inject NavigationManager Navigation
+
+<PageTitle>Notifications · Yomi</PageTitle>
+
+@if (IsPhone)
+{
+    <div class="m-page">
+        <PhoneLibraryHead Section="notifications" />
+        <div class="m-body">
+            @Body
+        </div>
+    </div>
+}
+else
+{
+    <div class="tab-content">
+        <div class="header">
+            <h1>Notifications</h1>
+            <p>What happened while you were away</p>
+        </div>
+
+        <div class="page-body">
+            <section class="glass-card">
+                @Body
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter(Name = "IsPhone")]
+    public bool IsPhone { get; set; }
+
+    protected override void OnInitialized() => Center.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Center.Changed -= OnStateChanged;
+
+    private void Open(Notification n)
+    {
+        Center.MarkRead(n.Id);
+        if (n.Link is { } link) Navigation.NavigateTo(link);
+    }
+
+    private RenderFragment Body => @<text>
+        <div class="notif-actions">
+            <button type="button" class="toggle-btn" disabled="@(Center.UnreadCount == 0)" @onclick="Center.MarkAllRead">Mark all read</button>
+            <button type="button" class="toggle-btn" disabled="@(Center.All.Count == 0)" @onclick="Center.Clear">Clear</button>
+        </div>
+
+        @if (Center.All.Count == 0)
+        {
+            <p class="empty">No notifications yet.</p>
+        }
+        else
+        {
+            <ul class="notif-list">
+                @foreach (var n in Center.All)
+                {
+                    <li data-testid="notification" class="@(n.ReadAt is null ? "unread" : "")">
+                        <button type="button" class="notif-open" @onclick="() => Open(n)">
+                            <strong>@n.Title</strong>
+                            @if (n.Body is { } body)
+                            {
+                                <span>@body</span>
+                            }
+                            <time>@n.CreatedAt.ToLocalTime().ToString("g")</time>
+                        </button>
+                        @if (n.ReadAt is null)
+                        {
+                            <button type="button" class="toggle-btn" @onclick="() => Center.MarkRead(n.Id)">Mark read</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </text>;
+}
