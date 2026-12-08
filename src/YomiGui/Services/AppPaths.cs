@@ -35,6 +35,11 @@ public sealed class AppPaths
     public string HistoryFile => Path.Combine(DataDirectory, "history.tsv");
     public string SubtitleFile => Path.Combine(DataDirectory, "subtitles");
     public string PlaybackLogFile => Path.Combine(DataDirectory, "playback.log");
+    public string WatchlistFile => Path.Combine(DataDirectory, "watchlist.json");
+    public string FeedsFile => Path.Combine(DataDirectory, "feeds.json");
+    public string TorrentsFile => Path.Combine(DataDirectory, "torrents.json");
+    public string NotificationsFile => Path.Combine(DataDirectory, "notifications.json");
+    public string TorrentStateDirectory => Path.Combine(DataDirectory, "torrent-state");
 
     public string ExpandUser(string path) =>
         path == "~" ? Home : path.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(Home, path[2..]) : path;
