@@ -1,0 +1,50 @@
+@using YomiGui.Services.Watchlist
+@implements IDisposable
+@inject WatchlistStore Watchlist
+@inject LibraryStore Library
+
+@if (CompletionSuggestion.ShouldSuggest(Anime, Watchlist.Get(Anime.Id), Watched))
+{
+    <p class="suggest" role="status" data-testid="complete-suggestion">You've watched the last episode.
+        <button type="button" class="text-btn" @onclick="MarkCompleted">Mark as Completed</button>
+        <button type="button" class="text-btn" @onclick="DismissSuggestion">Dismiss</button>
+    </p>
+}
+
+@code {
+    /// <summary>The anime whose completion should be suggested.</summary>
+    [Parameter, EditorRequired]
+    public required AnimeInfo Anime { get; set; }
+
+    /// <summary>Raised after the anime is marked as completed.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnMarkedCompleted { get; set; }
+
+    private int? Watched => Library.FindHistory(Anime.Id)?.EpisodeNumber;
+
+    protected override void OnInitialized()
+    {
+        Watchlist.Changed += OnStateChanged;
+        Library.Changed += OnStateChanged;
+    }
+
+    private async Task MarkCompleted()
+    {
+        Watchlist.SetStatus(Anime.Id, Anime.Title, Anime.CoverUrl, WatchStatus.Completed);
+        await OnMarkedCompleted.InvokeAsync();
+    }
+
+    private void DismissSuggestion()
+    {
+        var episode = Watched ?? throw new InvalidOperationException("No watched episode.");
+        Watchlist.DismissSuggestion(Anime.Id, episode);
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Watchlist.Changed -= OnStateChanged;
+        Library.Changed -= OnStateChanged;
+    }
+}

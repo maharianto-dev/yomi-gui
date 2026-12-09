@@ -60,6 +60,25 @@ public sealed class WatchlistStore
         });
     }
 
+    /// <summary>Records that the user dismissed the Mark-as-Completed suggestion at <paramref name="episode"/>; throws when the anime is not on the watchlist.</summary>
+    /// <exception cref="InvalidOperationException">The anime is not on the watchlist.</exception>
+    public void DismissSuggestion(int aniListId, int episode)
+    {
+        if (Get(aniListId) is null)
+        {
+            throw new InvalidOperationException($"{aniListId} is not on the watchlist.");
+        }
+
+        _store.Update(document => document with
+        {
+            Entries =
+            [
+                .. document.Entries.Select(entry =>
+                    entry.AniListId == aniListId ? entry with { DismissedAtEpisode = episode } : entry),
+            ]
+        });
+    }
+
     /// <summary>Removes the anime from the watchlist; does nothing when it is not there.</summary>
     public void Remove(int aniListId)
     {

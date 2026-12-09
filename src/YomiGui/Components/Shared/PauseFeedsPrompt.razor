@@ -1,0 +1,49 @@
+@implements IDisposable
+@inject FeedStore Feeds
+
+@if (ActiveFeeds.Count > 0)
+{
+    <div class="feed-prompt" role="alertdialog" aria-label="Pause feeds">
+        <span>Pause the RSS feed@(FeedNoun(ActiveFeeds)) for this anime?</span>
+        <button type="button" class="text-btn" @onclick="PauseFeeds">Pause feeds</button>
+        <button type="button" class="text-btn" @onclick="CloseAsync">Keep active</button>
+    </div>
+}
+
+@code {
+    /// <summary>The anime whose feeds can be paused.</summary>
+    [Parameter, EditorRequired]
+    public required int AnimeId { get; set; }
+
+    /// <summary>Raised when the prompt should close.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<Feed> ActiveFeeds => Feeds.ForAnime(AnimeId).Where(feed => feed.Active).ToList();
+
+    private static string FeedNoun(IReadOnlyList<Feed> feeds) => feeds.Count > 1 ? "s" : string.Empty;
+
+    protected override void OnInitialized()
+    {
+        Feeds.Changed += OnStateChanged;
+    }
+
+    private async Task PauseFeeds()
+    {
+        foreach (Feed feed in ActiveFeeds)
+        {
+            Feeds.SetActive(feed.Id, false);
+        }
+
+        await OnClose.InvokeAsync();
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Feeds.Changed -= OnStateChanged;
+    }
+}

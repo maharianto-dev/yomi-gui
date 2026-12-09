@@ -1,0 +1,8 @@
+.feed-prompt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .5rem;
+    font-size: .85rem;
+}
