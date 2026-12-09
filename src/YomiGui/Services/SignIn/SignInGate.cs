@@ -1,4 +1,5 @@
 using System.Net;
+using YomiGui.Services.Torrents;
 
 namespace YomiGui.Services.SignIn;
 
@@ -59,14 +60,20 @@ public static class SignInGate
         return address?.ToString() ?? "unknown";
     }
 
-    // The relay is reached by players that hold no cookie, through an unguessable address; the instance
-    // requests carry a secret only this user can read. Both check that themselves.
+    // The relay and the torrent stream are reached by players that hold no cookie, through an unguessable
+    // address; the instance requests carry a secret only this user can read. All three check that themselves.
     private static bool HasOwnSecret(HttpRequest request)
     {
         if (request.Path.StartsWithSegments("/stream", out var rest))
         {
             return (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
                 && rest.Value is { Length: > 1 } token && token.IndexOf('/', 1) < 0;
+        }
+
+        if (request.Path.StartsWithSegments(TorrentStreamEndpoint.Prefix))
+        {
+            // Checked against the per-run key by the endpoint itself.
+            return HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method);
         }
 
         return request.Path.Equals("/instance", StringComparison.OrdinalIgnoreCase)

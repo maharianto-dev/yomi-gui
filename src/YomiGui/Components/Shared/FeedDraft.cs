@@ -16,6 +16,8 @@ public sealed class FeedDraft
 
     public string? RawUrl { get; set; }
 
+    public bool AutoDownload { get; set; }
+
     /// <summary>The blanked-out group, or null when the user left it empty.</summary>
     public string? CleanGroup => Clean(Group);
 
@@ -42,6 +44,7 @@ public sealed class FeedDraft
         Group = feed.Group,
         Resolution = feed.Resolution,
         RawUrl = feed.RawUrl,
+        AutoDownload = feed.AutoDownload,
     };
 
     private static string? Clean(string? value) =>

@@ -106,6 +106,10 @@ else
             _draft.CleanGroup,
             _draft.CleanResolution,
             _draft.CleanRawUrl);
+        if (_draft.AutoDownload)
+        {
+            Feeds.Update(feed.Id, f => f with { AutoDownload = true });
+        }
         Navigation.NavigateTo($"feeds/{feed.Id}");
     }
 }

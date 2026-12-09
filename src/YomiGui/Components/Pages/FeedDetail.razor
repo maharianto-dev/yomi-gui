@@ -4,6 +4,7 @@
 @inject FeedChecker Checker
 @inject NavigationManager Navigation
 @inject YomiGui.Services.Torrents.TorrentManager Torrents
+@inject YomiGui.Services.PlayCoordinator Play
 
 <PageTitle>Feed</PageTitle>
 
@@ -84,16 +85,13 @@ else
                 }
                 else
                 {
+                    @if (!Play.CanStreamTorrents)
+                    {
+                        <p class="feed-hint" data-testid="stream-hint">To stream a release, set Play in to Local player in Settings.</p>
+                    }
                     <ReleaseList Releases="_releases" Highlight="Release">
                         <Actions Context="release">
-                            @if (Torrents.Jobs.Any(job => job.ReleaseGuid == release.Guid))
-                            {
-                                <button type="button" class="action-btn outline" disabled>Added</button>
-                            }
-                            else
-                            {
-                                <button type="button" class="action-btn" @onclick="() => DownloadAsync(release)">Download</button>
-                            }
+                            <ReleaseActions Feed="feed" Release="release" OnResult="ShowResult" OnError="ShowError" />
                         </Actions>
                     </ReleaseList>
                 }
@@ -118,7 +116,6 @@ else
     private bool _confirmDelete;
     private Guid _loadedId;
     private CancellationTokenSource? _cts;
-    private readonly CancellationTokenSource _downloadCts = new();
 
     private Feed? Current => Feeds.Get(Id);
 
@@ -157,25 +154,17 @@ else
         Torrents.Changed -= OnStateChanged;
         _cts?.Cancel();
         _cts?.Dispose();
-        _downloadCts.Cancel();
-        _downloadCts.Dispose();
     }
 
     private async Task CheckNow() => await RunCheckAsync();
 
-    private async Task DownloadAsync(Release release)
+    private void ShowResult(string message)
     {
         _error = null;
-        try
-        {
-            await Torrents.AddDownloadAsync(release, Id, _downloadCts.Token);
-            _result = $"Downloading {release.Title}";
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or KeyNotFoundException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
-        {
-            _error = ex.Message;
-        }
+        _result = message;
     }
+
+    private void ShowError(string message) => _error = message;
 
     private async Task RunCheckAsync()
     {
@@ -266,6 +255,7 @@ else
             Group = draft.CleanGroup,
             Resolution = draft.CleanResolution,
             RawUrl = draft.CleanRawUrl,
+            AutoDownload = draft.AutoDownload,
             LastCheckedAt = searchChanged ? null : f.LastCheckedAt,
             SeenGuids = searchChanged ? [] : f.SeenGuids,
             SeenEpisodes = searchChanged ? [] : f.SeenEpisodes,

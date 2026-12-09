@@ -70,6 +70,8 @@ builder.Services.AddHostedService<FeedPollingService>();
 builder.Services.AddSingleton<TorrentStore>();
 builder.Services.AddSingleton<TorrentManager>();
 builder.Services.AddHostedService(services => services.GetRequiredService<TorrentManager>());
+builder.Services.AddSingleton<ITorrentQueue>(services => services.GetRequiredService<TorrentManager>());
+builder.Services.AddSingleton<TorrentStreamKey>();
 builder.Services.AddSingleton<ProviderClient>();
 builder.Services.AddSingleton<StreamResolver>();
 builder.Services.AddSingleton<StreamRelay>();
@@ -142,6 +144,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapYomiEndpoints();
+app.MapTorrentStream();
 app.MapYomiSignIn();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

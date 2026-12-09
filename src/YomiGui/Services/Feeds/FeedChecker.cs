@@ -1,14 +1,16 @@
 using System.Collections.Concurrent;
 using YomiGui.Models;
 using YomiGui.Services.Notifications;
+using YomiGui.Services.Torrents;
 
 namespace YomiGui.Services.Feeds;
 
-/// <summary>Checks feeds for new episodes, notifies once per new episode, and caches the latest results.</summary>
+/// <summary>Checks feeds for new episodes, notifies once per new episode, auto-downloads new episodes when enabled, and caches the latest results.</summary>
 public sealed class FeedChecker(
     FeedStore feeds,
     IFeedSource source,
     NotificationCenter notifications,
+    ITorrentQueue torrents,
     TimeProvider time,
     ILogger<FeedChecker> logger)
 {
@@ -90,6 +92,11 @@ public sealed class FeedChecker(
             }
         }
 
+        if (feed.AutoDownload && feed.LastCheckedAt is not null)
+        {
+            await AutoDownloadAsync(feed, fresh, newEpisodes, ct);
+        }
+
         feeds.Update(feedId, f => f with
         {
             SeenGuids = [.. f.SeenGuids.Concat(releases.Select(r => r.Guid)).ToHashSet()],
@@ -98,6 +105,22 @@ public sealed class FeedChecker(
         });
 
         return new FeedCheckResult(releases, newEpisodes);
+    }
+
+    private async Task AutoDownloadAsync(Feed feed, List<Release> fresh, List<int> newEpisodes, CancellationToken ct)
+    {
+        foreach (var episode in newEpisodes)
+        {
+            if (fresh.Where(r => r.Episode == episode).Any(r => torrents.Contains(r.Guid)))
+            {
+                continue;
+            }
+
+            var best = ReleasePicker.Pick([.. fresh.Where(r => r.Episode == episode)], feed.Group, feed.Resolution)
+                ?? throw new InvalidOperationException(
+                    $"No candidate release for episode {episode} of feed {feed.Title}.");
+            await torrents.AddDownloadAsync(best, feed.Id, ct);
+        }
     }
 
     /// <summary>Checks every active feed, logging and notifying about failures without stopping the sweep.</summary>
