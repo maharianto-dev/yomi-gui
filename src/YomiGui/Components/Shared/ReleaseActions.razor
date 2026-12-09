@@ -1,0 +1,77 @@
+@using YomiGui.Models
+@implements IDisposable
+@inject YomiGui.Services.Torrents.TorrentManager Torrents
+@inject YomiGui.Services.PlayCoordinator Play
+
+@if (Job is null)
+{
+    <button type="button" class="action-btn" @onclick="DownloadAsync">Download</button>
+}
+else
+{
+    <button type="button" class="action-btn outline" disabled>Added</button>
+}
+@if (Job is null || Job.Sequential)
+{
+    <button type="button" class="action-btn outline" disabled="@(!Play.CanStreamTorrents || Release.Episode is null)" title="@StreamHint()" @onclick="StreamAsync">Stream</button>
+}
+
+@code {
+    /// <summary>Feed the release belongs to.</summary>
+    [Parameter, EditorRequired]
+    public required Feed Feed { get; set; }
+
+    /// <summary>Release to act on.</summary>
+    [Parameter, EditorRequired]
+    public required Release Release { get; set; }
+
+    /// <summary>Raised with a status message after a successful download or stream.</summary>
+    [Parameter]
+    public EventCallback<string> OnResult { get; set; }
+
+    /// <summary>Raised with an error message when an action fails.</summary>
+    [Parameter]
+    public EventCallback<string> OnError { get; set; }
+
+    private CancellationTokenSource _cts = new();
+
+    private TorrentJob? Job => Torrents.Jobs.FirstOrDefault(j => j.ReleaseGuid == Release.Guid);
+
+    private string? StreamHint() => !Play.CanStreamTorrents
+        ? "Streaming needs a local player"
+        : Release.Episode is null
+            ? "Only single episodes can be streamed"
+            : null;
+
+    private async Task DownloadAsync()
+    {
+        try
+        {
+            await Torrents.AddDownloadAsync(Release, Feed.Id, _cts.Token);
+            await OnResult.InvokeAsync($"Downloading {Release.Title}");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or KeyNotFoundException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
+        {
+            await OnError.InvokeAsync(ex.Message);
+        }
+    }
+
+    private async Task StreamAsync()
+    {
+        try
+        {
+            await Play.StreamTorrentAsync(Feed, Release, _cts.Token);
+            await OnResult.InvokeAsync($"Streaming {Release.Title}");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or KeyNotFoundException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
+        {
+            await OnError.InvokeAsync(ex.Message);
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

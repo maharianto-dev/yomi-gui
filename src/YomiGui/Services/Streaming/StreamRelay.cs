@@ -58,9 +58,15 @@ public sealed class StreamRelay(IHttpClientFactory clients, IServer server)
     /// <summary>Full loopback address, for players and downloaders running outside the browser.</summary>
     public string Address(RelaySession session, string upstreamUrl)
     {
+        return LoopbackAddress() + session.LocalPath(upstreamUrl);
+    }
+
+    /// <summary>Loopback base address of this app, e.g. http://127.0.0.1:5000, for local players.</summary>
+    public string LoopbackAddress()
+    {
         var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses.FirstOrDefault(a => a.StartsWith("http:", StringComparison.Ordinal))
             ?? throw new YomiException("The app is not listening on an http address, so a local player cannot reach it.");
-        return LoopbackBase(listening) + session.LocalPath(upstreamUrl);
+        return LoopbackBase(listening);
     }
 
     public static string LoopbackBase(string listening)

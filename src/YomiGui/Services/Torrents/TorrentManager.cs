@@ -8,7 +8,7 @@ public sealed class TorrentManager(
     TorrentStore store,
     SettingsStore settings,
     TimeProvider time,
-    ILogger<TorrentManager> logger) : BackgroundService
+    ILogger<TorrentManager> logger) : BackgroundService, ITorrentQueue
 {
     private static readonly TimeSpan SyncInterval = TimeSpan.FromSeconds(1);
 
@@ -28,6 +28,9 @@ public sealed class TorrentManager(
     /// <summary>Adds a release as a normal download; throws when it has already been added.</summary>
     public Task<TorrentJob> AddDownloadAsync(Release release, Guid? feedId, CancellationToken cancellationToken) =>
         AddAsync(release, feedId, sequential: false, cancellationToken);
+
+    /// <summary>Whether a release with this feed guid is already a torrent job.</summary>
+    public bool Contains(string releaseGuid) => Jobs.Any(job => job.ReleaseGuid == releaseGuid);
 
     /// <summary>Adds a release for streaming, downloaded sequentially; throws when it has already been added.</summary>
     public Task<TorrentJob> AddStreamAsync(Release release, Guid? feedId, CancellationToken cancellationToken) =>

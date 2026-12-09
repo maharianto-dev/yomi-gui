@@ -43,14 +43,29 @@ public sealed class ExternalPlayerService(
     public void Play(IReadOnlyList<EpisodeRef> queue, PlaybackOptions options)
     {
         if (queue.Count == 0) return;
+        Start(queue, (episode, started, cancellationToken) => PlayAsync(episode, options, started, cancellationToken));
+    }
 
+    /// <summary>
+    /// Plays an address the app already serves, such as a torrent stream, in the local player.
+    /// The address is resolved on the worker so a slow metadata fetch shows as Starting.
+    /// </summary>
+    public void PlayStream(EpisodeRef episode, Func<CancellationToken, Task<string>> address)
+    {
+        ArgumentNullException.ThrowIfNull(episode);
+        ArgumentNullException.ThrowIfNull(address);
+        Start([episode], (e, started, cancellationToken) => PlayAddressAsync(e, address, started, cancellationToken));
+    }
+
+    private void Start(IReadOnlyList<EpisodeRef> queue, Func<EpisodeRef, Action, CancellationToken, Task> play)
+    {
         lock (_gate)
         {
             _session?.Cancel();
             var session = _session = new CancellationTokenSource();
             var previous = _worker;
             _current = new ExternalPlayback(queue[0], PlayerState.Starting, "Resolving stream...", queue.Count - 1);
-            _worker = Task.Run(() => RunAsync(previous, queue, options, session));
+            _worker = Task.Run(() => RunAsync(previous, queue, play, session));
         }
 
         Changed?.Invoke();
@@ -74,7 +89,7 @@ public sealed class ExternalPlayerService(
 
     public void Dispose() => Stop();
 
-    private async Task RunAsync(Task previous, IReadOnlyList<EpisodeRef> queue, PlaybackOptions options, CancellationTokenSource session)
+    private async Task RunAsync(Task previous, IReadOnlyList<EpisodeRef> queue, Func<EpisodeRef, Action, CancellationToken, Task> play, CancellationTokenSource session)
     {
         await previous;
         var index = 0;
@@ -86,7 +101,7 @@ public sealed class ExternalPlayerService(
                 var remaining = queue.Count - index - 1;
                 Publish(session, new ExternalPlayback(episode, PlayerState.Starting, "Resolving stream...", remaining));
 
-                await PlayAsync(episode, options,
+                await play(episode,
                     () => Publish(session, new ExternalPlayback(episode, PlayerState.Playing, "Playing in your local player", remaining)),
                     session.Token);
             }
@@ -137,6 +152,35 @@ public sealed class ExternalPlayerService(
                 startInfo.ArgumentList.Add(argument);
             }
 
+            await RunPlayerAsync(startInfo, episode, started, cancellationToken);
+        }
+        finally
+        {
+            relay.Close(session.Token);
+            if (subtitleFile is not null) File.Delete(subtitleFile);
+        }
+    }
+
+    private async Task PlayAddressAsync(EpisodeRef episode, Func<CancellationToken, Task<string>> address, Action started, CancellationToken cancellationToken)
+    {
+        var current = settings.Current;
+        var player = LocalPlayer.Locate(current, paths);
+        var url = await address(cancellationToken);
+        var flags = CommandLine.Split(current.PlayerFlags);
+
+        var startInfo = new ProcessStartInfo(player.Program);
+        foreach (var argument in player.Arguments(url, null, $"{episode.Title} Episode {episode.Episode}", flags))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        await RunPlayerAsync(startInfo, episode, started, cancellationToken);
+    }
+
+    private async Task RunPlayerAsync(ProcessStartInfo startInfo, EpisodeRef episode, Action started, CancellationToken cancellationToken)
+    {
+        try
+        {
             string? lastError = null;
             var clock = Stopwatch.StartNew();
             var run = ProcessRunner.RunAsync(startInfo, _ => { }, line => { if (line.Length > 0) lastError = line; }, cancellationToken);
@@ -155,11 +199,6 @@ public sealed class ExternalPlayerService(
         catch (System.ComponentModel.Win32Exception ex)
         {
             throw new YomiException($"The player could not be started: {ex.Message}");
-        }
-        finally
-        {
-            relay.Close(session.Token);
-            if (subtitleFile is not null) File.Delete(subtitleFile);
         }
     }
 

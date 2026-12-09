@@ -20,4 +20,14 @@ public interface ITorrentEngine
 
     /// <summary>Null when the engine does not hold this torrent.</summary>
     TorrentStatus? GetStatus(string infoHash);
+
+    /// <summary>Waits for metadata and returns the index of the largest file (the episode video).</summary>
+    Task<int> MainFileIndexAsync(string infoHash, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opens a seekable stream over a file of a torrent added for streaming; null when the engine does not hold the
+    /// torrent, it was not added for streaming, or the file index is out of range. Opening a new stream closes the
+    /// previous one for the same torrent, since MonoTorrent allows one at a time.
+    /// </summary>
+    Task<TorrentFileStream?> TryOpenStreamAsync(string infoHash, int fileIndex, CancellationToken cancellationToken);
 }

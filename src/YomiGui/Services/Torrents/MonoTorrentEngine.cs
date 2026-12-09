@@ -13,6 +13,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     private readonly HttpClient _http;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, MtManager> _managers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Stream> _streams = new(StringComparer.Ordinal);
     private readonly SettingsStore _settings;
     private readonly string _cacheDirectory;
     private readonly ILogger<MonoTorrentEngine> _logger;
@@ -152,6 +153,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         var manager = Find(infoHash);
         await manager.StopAsync();
+        await DisposeStreamAsync(infoHash);
 
         lock (_gate)
         {
@@ -186,11 +188,77 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     }
 
     /// <inheritdoc />
+    public async Task<int> MainFileIndexAsync(string infoHash, CancellationToken cancellationToken)
+    {
+        MtManager manager = Find(infoHash);
+        await manager.WaitForMetadataAsync(cancellationToken);
+        return manager.Files
+            .Select((file, index) => (file, index))
+            .OrderByDescending(entry => entry.file.Length)
+            .First().index;
+    }
+
+    /// <inheritdoc />
+    public async Task<TorrentFileStream?> TryOpenStreamAsync(string infoHash, int fileIndex, CancellationToken cancellationToken)
+    {
+        if (!TryFind(infoHash, out var manager))
+        {
+            return null;
+        }
+
+        await manager.WaitForMetadataAsync(cancellationToken);
+        if (fileIndex < 0 || fileIndex >= manager.Files.Count || manager.StreamProvider is null)
+        {
+            return null;
+        }
+
+        // MonoTorrent hands out one stream per torrent; a player seeking opens a new one, so the old one goes first.
+        await DisposeStreamAsync(infoHash);
+
+        var file = manager.Files[fileIndex];
+        Stream stream = await manager.StreamProvider.CreateStreamAsync(file, true, cancellationToken);
+        lock (_gate)
+        {
+            _streams[InfoHashOf(infoHash)] = stream;
+        }
+
+        return new TorrentFileStream(stream, Path.GetFileName(file.Path));
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _settings.Changed -= OnSettingsChanged;
         await _engine.StopAllAsync();
+
+        List<Stream> streams;
+        lock (_gate)
+        {
+            streams = [.. _streams.Values];
+            _streams.Clear();
+        }
+
+        foreach (Stream stream in streams)
+        {
+            await stream.DisposeAsync();
+        }
+
         _engine.Dispose();
+    }
+
+    /// <summary>Disposes and forgets the stream the engine is holding for <paramref name="infoHash"/>, if any.</summary>
+    private async Task DisposeStreamAsync(string infoHash)
+    {
+        Stream? previous;
+        lock (_gate)
+        {
+            _streams.Remove(InfoHashOf(infoHash), out previous);
+        }
+
+        if (previous is not null)
+        {
+            await previous.DisposeAsync();
+        }
     }
 
     private MtManager Find(string infoHash)

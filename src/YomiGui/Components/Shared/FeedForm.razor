@@ -25,6 +25,11 @@
             <button type="button" class="toggle-btn @(active ? "active" : "")" aria-pressed="@active" @onclick="() => PickResolution(resolution)">@resolution</button>
         }
     </div>
+    <label class="feed-check" for="feed-auto-download">
+        <input id="feed-auto-download" type="checkbox" @bind="Draft.AutoDownload" />
+        Download new episodes automatically
+    </label>
+    <p class="feed-hint">Picks your group, then resolution, then the most seeded release.</p>
     <details class="feed-advanced">
         <summary>Advanced</summary>
         <label class="field-label" for="feed-raw-url">Raw RSS URL</label>
