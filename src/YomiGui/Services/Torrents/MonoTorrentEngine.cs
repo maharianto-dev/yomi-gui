@@ -33,20 +33,27 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
 
     private void OnSettingsChanged()
     {
+        YomiGui.Models.TorrentSettings next;
         lock (_gate)
         {
-            _torrentSettings = _settings.Current.Torrent;
+            next = _settings.Current.Torrent;
+            if (next == _torrentSettings)
+            {
+                return;
+            }
+
+            _torrentSettings = next;
         }
 
-        _ = ApplyPendingUpdateAsync();
+        _ = ApplyPendingUpdateAsync(next);
     }
 
-    private async Task ApplyPendingUpdateAsync()
+    private async Task ApplyPendingUpdateAsync(YomiGui.Models.TorrentSettings settings)
     {
         try
         {
-            var next = EngineSettingsFactory.Create(_torrentSettings, _cacheDirectory);
-            await _engine.UpdateSettingsAsync(next);
+            var engineSettings = EngineSettingsFactory.Create(settings, _cacheDirectory);
+            await _engine.UpdateSettingsAsync(engineSettings);
         }
         catch (Exception ex)
         {
@@ -59,8 +66,15 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(source);
         ArgumentException.ThrowIfNullOrEmpty(savePath);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var torrentSettings = EngineSettingsFactory.CreateTorrentSettings(_torrentSettings);
+        YomiGui.Models.TorrentSettings current;
+        lock (_gate)
+        {
+            current = _torrentSettings;
+        }
+
+        var torrentSettings = EngineSettingsFactory.CreateTorrentSettings(current);
 
         MtManager manager = source.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)
             ? sequential
@@ -68,12 +82,20 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
                 : await _engine.AddAsync(MagnetLink.Parse(source), savePath, torrentSettings)
             : await AddHttpAsync(source, savePath, sequential, torrentSettings, cancellationToken);
 
-        await manager.StartAsync();
-
         var infoHash = manager.InfoHashes.V1OrV2.ToHex().ToLowerInvariant();
         lock (_gate)
         {
             _managers[infoHash] = manager;
+        }
+
+        try
+        {
+            await manager.StartAsync();
+        }
+        catch (Exception)
+        {
+            await _engine.RemoveAsync(manager, MonoTorrent.Client.RemoveMode.CacheDataOnly);
+            throw;
         }
 
         return infoHash;
@@ -103,6 +125,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     /// <inheritdoc />
     public async Task PauseAsync(string infoHash, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var manager = Find(infoHash);
         await manager.PauseAsync();
     }
@@ -110,6 +133,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     /// <inheritdoc />
     public async Task ResumeAsync(string infoHash, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var manager = Find(infoHash);
         await manager.StartAsync();
     }
@@ -117,6 +141,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     /// <inheritdoc />
     public async Task StopAsync(string infoHash, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var manager = Find(infoHash);
         await manager.StopAsync();
     }
@@ -124,6 +149,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     /// <inheritdoc />
     public async Task RemoveAsync(string infoHash, bool deleteFiles, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var manager = Find(infoHash);
         await manager.StopAsync();
 
@@ -162,6 +188,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine, IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        _settings.Changed -= OnSettingsChanged;
         await _engine.StopAllAsync();
         _engine.Dispose();
     }

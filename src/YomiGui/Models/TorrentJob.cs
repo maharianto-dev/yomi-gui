@@ -21,14 +21,26 @@ public sealed record TorrentJob
     /// <summary>Where the completed download is saved.</summary>
     public required string SavePath { get; init; }
 
-    /// <summary>Whether to download sequentially for streaming.</summary>
-    public bool Stream { get; init; }
+    /// <summary>Whether pieces are downloaded in order so playback can start early.</summary>
+    public bool Sequential { get; init; }
 
     /// <summary>The current lifecycle state.</summary>
     public TorrentState State { get; init; }
 
     /// <summary>Download progress, from 0 to 1.</summary>
     public double Progress { get; init; }
+
+    /// <summary>Bytes uploaded across all engine sessions.</summary>
+    public long TotalUploaded { get; init; }
+
+    /// <summary>Bytes downloaded across all engine sessions.</summary>
+    public long TotalDownloaded { get; init; }
+
+    /// <summary>The last engine byte-uploaded counter value seen in the current engine session.</summary>
+    public long SessionUploaded { get; init; }
+
+    /// <summary>The last engine byte-downloaded counter value seen in the current engine session.</summary>
+    public long SessionDownloaded { get; init; }
 
     /// <summary>The share ratio achieved while seeding.</summary>
     public double Ratio { get; init; }

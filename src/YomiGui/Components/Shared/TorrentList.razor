@@ -23,24 +23,29 @@
                             <span class="m-item-meta">@error</span>
                         }
                     </span>
+                    <span class="pill @TorrentText.Badge(job.State)">@job.State</span>
                     @if (job.State is TorrentState.Downloading or TorrentState.Seeding)
                     {
-                        <button type="button" class="m-btn small outline m-hit" @onclick="() => PauseAsync(job.InfoHash)">Pause</button>
+                        <button type="button" class="m-btn small outline m-hit" @onclick="() => RunAsync(ct => Manager.PauseAsync(job.InfoHash, ct))">Pause</button>
                     }
                     else if (job.State == TorrentState.Paused)
                     {
-                        <button type="button" class="m-btn small outline m-hit" @onclick="() => ResumeAsync(job.InfoHash)">Resume</button>
+                        <button type="button" class="m-btn small outline m-hit" @onclick="() => RunAsync(ct => Manager.ResumeAsync(job.InfoHash, ct))">Resume</button>
                     }
 
                     @if (_confirmRemove == job.InfoHash)
                     {
-                        <button type="button" class="m-btn small danger m-hit" @onclick="() => RemoveAsync(job.InfoHash, deleteFiles: true)">Delete files</button>
-                        <button type="button" class="m-btn small outline m-hit" @onclick="() => RemoveAsync(job.InfoHash, deleteFiles: false)">Keep files</button>
+                        <button type="button" class="m-btn small danger m-hit" @onclick="() => RemoveAsync(job, deleteFiles: true)">Delete files</button>
+                        <button type="button" class="m-btn small outline m-hit" @onclick="() => RemoveAsync(job, deleteFiles: false)">Keep files</button>
                         <button type="button" class="m-btn quiet m-hit" @onclick="() => _confirmRemove = null">Cancel</button>
                     }
                     else
                     {
-                        <button type="button" class="m-btn small danger m-hit" @onclick="() => _confirmRemove = job.InfoHash">Remove</button>
+                                                <button type="button" class="m-btn small danger m-hit" @onclick="() => _confirmRemove = job.InfoHash">Remove</button>
+                        @if (job.State is TorrentState.Error)
+                        {
+                            <button type="button" class="m-btn small outline m-hit" @onclick="() => RunAsync(ct => Manager.RetryAsync(job.InfoHash, ct))">Retry</button>
+                        }
                     }
                 </div>
                 <div class="m-progress">
@@ -81,22 +86,26 @@
                         <span class="pill @TorrentText.Badge(job.State)">@job.State</span>
                         @if (job.State is TorrentState.Downloading or TorrentState.Seeding)
                         {
-                            <button class="action-btn outline" @onclick="() => PauseAsync(job.InfoHash)">Pause</button>
+                            <button class="action-btn outline" @onclick="() => RunAsync(ct => Manager.PauseAsync(job.InfoHash, ct))">Pause</button>
                         }
                         else if (job.State == TorrentState.Paused)
                         {
-                            <button class="action-btn outline" @onclick="() => ResumeAsync(job.InfoHash)">Resume</button>
+                            <button class="action-btn outline" @onclick="() => RunAsync(ct => Manager.ResumeAsync(job.InfoHash, ct))">Resume</button>
                         }
 
                         @if (_confirmRemove == job.InfoHash)
                         {
-                            <button class="action-btn danger" @onclick="() => RemoveAsync(job.InfoHash, deleteFiles: true)">Delete files</button>
-                            <button class="action-btn outline" @onclick="() => RemoveAsync(job.InfoHash, deleteFiles: false)">Keep files</button>
+                            <button class="action-btn danger" @onclick="() => RemoveAsync(job, deleteFiles: true)">Delete files</button>
+                            <button class="action-btn outline" @onclick="() => RemoveAsync(job, deleteFiles: false)">Keep files</button>
                             <button class="action-btn quiet" @onclick="() => _confirmRemove = null">Cancel</button>
                         }
                         else
                         {
-                            <button class="action-btn danger" @onclick="() => _confirmRemove = job.InfoHash">Remove</button>
+                                                    <button class="action-btn danger" @onclick="() => _confirmRemove = job.InfoHash">Remove</button>
+                        @if (job.State is TorrentState.Error)
+                        {
+                            <button class="action-btn outline" @onclick="() => RunAsync(ct => Manager.RetryAsync(job.InfoHash, ct))">Retry</button>
+                        }
                         }
                     </div>
                 }
@@ -112,6 +121,7 @@
 
     private string? _confirmRemove;
     private string? _error;
+    private readonly CancellationTokenSource _cts = new();
 
     protected override void OnInitialized() => Manager.Changed += OnChanged;
 
@@ -119,36 +129,11 @@
         ? $"ratio {job.Ratio:0.00}"
         : $"↓ {TorrentText.Speed(status.DownloadRate)} · ↑ {TorrentText.Speed(status.UploadRate)} · {status.Peers} peers · ratio {job.Ratio:0.00}";
 
-    private async Task PauseAsync(string infoHash)
+    private async Task RunAsync(Func<CancellationToken, Task> command)
     {
         try
         {
-            await Manager.PauseAsync(infoHash, CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
-        {
-            _error = ex.Message;
-        }
-    }
-
-    private async Task ResumeAsync(string infoHash)
-    {
-        try
-        {
-            await Manager.ResumeAsync(infoHash, CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
-        {
-            _error = ex.Message;
-        }
-    }
-
-    private async Task RemoveAsync(string infoHash, bool deleteFiles)
-    {
-        try
-        {
-            await Manager.RemoveAsync(infoHash, deleteFiles, CancellationToken.None);
-            _confirmRemove = null;
+            await command(_cts.Token);
         }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
         {
@@ -158,5 +143,16 @@
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Manager.Changed -= OnChanged;
+    private Task RemoveAsync(TorrentJob job, bool deleteFiles) => RunAsync(async ct =>
+    {
+        await Manager.RemoveAsync(job.InfoHash, deleteFiles, ct);
+        _confirmRemove = null;
+    });
+
+    public void Dispose()
+    {
+        Manager.Changed -= OnChanged;
+        _cts.Cancel();
+        _cts.Dispose();
+    }
 }

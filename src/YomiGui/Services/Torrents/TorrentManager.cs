@@ -12,6 +12,10 @@ public sealed class TorrentManager(
 {
     private static readonly TimeSpan SyncInterval = TimeSpan.FromSeconds(1);
 
+    private static readonly TimeSpan WriteInterval = TimeSpan.FromSeconds(30);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _lastWrite = new(StringComparer.Ordinal);
+
     /// <summary>Raised after every command and every sync tick.</summary>
     public event Action? Changed;
 
@@ -23,11 +27,11 @@ public sealed class TorrentManager(
 
     /// <summary>Adds a release as a normal download; throws when it has already been added.</summary>
     public Task<TorrentJob> AddDownloadAsync(Release release, Guid? feedId, CancellationToken cancellationToken) =>
-        AddAsync(release, feedId, stream: false, cancellationToken);
+        AddAsync(release, feedId, sequential: false, cancellationToken);
 
     /// <summary>Adds a release for streaming, downloaded sequentially; throws when it has already been added.</summary>
     public Task<TorrentJob> AddStreamAsync(Release release, Guid? feedId, CancellationToken cancellationToken) =>
-        AddAsync(release, feedId, stream: true, cancellationToken);
+        AddAsync(release, feedId, sequential: true, cancellationToken);
 
     /// <summary>Pauses the torrent and records the new state.</summary>
     public async Task PauseAsync(string infoHash, CancellationToken cancellationToken)
@@ -41,7 +45,42 @@ public sealed class TorrentManager(
     public async Task ResumeAsync(string infoHash, CancellationToken cancellationToken)
     {
         await engine.ResumeAsync(infoHash, cancellationToken);
-        store.Update(infoHash, job => job with { State = TorrentState.Downloading });
+        store.Update(infoHash, job => job with
+        {
+            State = job.Progress >= 1 ? TorrentState.Seeding : TorrentState.Downloading,
+        });
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Retries a failed job. When the engine no longer holds the torrent it is added again and the
+    /// session byte counters are reset; otherwise the torrent is simply resumed.
+    /// </summary>
+    public async Task RetryAsync(string infoHash, CancellationToken cancellationToken)
+    {
+        TorrentJob job = store.Get(infoHash) ?? throw new KeyNotFoundException($"No torrent with info hash {infoHash}.");
+
+        if (engine.GetStatus(infoHash) is null)
+        {
+            await engine.AddAsync(job.Source, job.SavePath, job.Sequential, cancellationToken);
+            store.Update(infoHash, current => current with
+            {
+                State = TorrentState.Downloading,
+                Error = null,
+                SessionUploaded = 0,
+                SessionDownloaded = 0,
+            });
+        }
+        else
+        {
+            await engine.ResumeAsync(infoHash, cancellationToken);
+            store.Update(infoHash, current => current with
+            {
+                State = TorrentState.Downloading,
+                Error = null,
+            });
+        }
+
         Changed?.Invoke();
     }
 
@@ -66,6 +105,7 @@ public sealed class TorrentManager(
         }
 
         store.Remove(infoHash);
+        _lastWrite.TryRemove(infoHash, out _);
         Changed?.Invoke();
     }
 
@@ -99,7 +139,16 @@ public sealed class TorrentManager(
 
                 if (updated != job)
                 {
-                    store.Update(job.InfoHash, _ => updated);
+                    bool significant = updated.State != job.State
+                        || updated.Error != job.Error
+                        || updated.SeedingSince != job.SeedingSince;
+                    if (significant
+                        || !_lastWrite.TryGetValue(job.InfoHash, out DateTimeOffset lastWrite)
+                        || now - lastWrite >= WriteInterval)
+                    {
+                        store.Update(job.InfoHash, _ => updated);
+                        _lastWrite[job.InfoHash] = now;
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -127,7 +176,8 @@ public sealed class TorrentManager(
 
             try
             {
-                await engine.AddAsync(job.Source, job.SavePath, job.Stream, cancellationToken);
+                store.Update(job.InfoHash, current => current with { SessionUploaded = 0, SessionDownloaded = 0 });
+                await engine.AddAsync(job.Source, job.SavePath, job.Sequential, cancellationToken);
                 if (job.State is TorrentState.Paused)
                 {
                     await engine.PauseAsync(job.InfoHash, cancellationToken);
@@ -157,17 +207,17 @@ public sealed class TorrentManager(
         }
     }
 
-    private async Task<TorrentJob> AddAsync(Release release, Guid? feedId, bool stream, CancellationToken cancellationToken)
+    private async Task<TorrentJob> AddAsync(Release release, Guid? feedId, bool sequential, CancellationToken cancellationToken)
     {
         string source = release.Magnet ?? release.TorrentUrl ?? throw new ArgumentException("The release has no magnet or torrent URL.");
 
-        if (release.InfoHash is not null && store.Get(release.InfoHash.ToLowerInvariant()) is not null)
+        if (store.All.Any(job => job.ReleaseGuid == release.Guid))
         {
             throw new InvalidOperationException("This release has already been added.");
         }
 
         string savePath = settings.DownloadFolder;
-        string infoHash = await engine.AddAsync(source, savePath, stream, cancellationToken);
+        string infoHash = await engine.AddAsync(source, savePath, sequential, cancellationToken);
 
         TorrentJob job = new()
         {
@@ -177,12 +227,21 @@ public sealed class TorrentManager(
             Name = release.Title,
             Source = source,
             SavePath = savePath,
-            Stream = stream,
+            Sequential = sequential,
             State = TorrentState.Downloading,
             AddedAt = time.GetUtcNow(),
         };
 
-        store.Add(job);
+        try
+        {
+            store.Add(job);
+        }
+        catch (Exception)
+        {
+            await engine.RemoveAsync(infoHash, deleteFiles: false, cancellationToken);
+            throw;
+        }
+
         Changed?.Invoke();
         return job;
     }

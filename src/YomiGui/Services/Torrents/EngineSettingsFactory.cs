@@ -38,5 +38,8 @@ internal static class EngineSettingsFactory
     internal static MtTorrentSettings CreateTorrentSettings(TorrentSettings settings) =>
         new MtTorrentSettingsBuilder { AllowDht = settings.Dht }.ToSettings();
 
-    private static int ToBytesPerSecond(int kbps) => kbps == 0 ? int.MaxValue : kbps * 1024;
+    /// <summary>Largest limit, in KB/s, that still fits the engine's int bytes-per-second.</summary>
+    internal const int MaxRateKbps = 2_000_000;
+
+    private static int ToBytesPerSecond(int kbps) => kbps == 0 ? 0 : checked(kbps * 1024);
 }

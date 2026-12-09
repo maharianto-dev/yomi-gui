@@ -118,6 +118,7 @@ else
     private bool _confirmDelete;
     private Guid _loadedId;
     private CancellationTokenSource? _cts;
+    private readonly CancellationTokenSource _downloadCts = new();
 
     private Feed? Current => Feeds.Get(Id);
 
@@ -156,6 +157,8 @@ else
         Torrents.Changed -= OnStateChanged;
         _cts?.Cancel();
         _cts?.Dispose();
+        _downloadCts.Cancel();
+        _downloadCts.Dispose();
     }
 
     private async Task CheckNow() => await RunCheckAsync();
@@ -165,7 +168,7 @@ else
         _error = null;
         try
         {
-            await Torrents.AddDownloadAsync(release, Id, CancellationToken.None);
+            await Torrents.AddDownloadAsync(release, Id, _downloadCts.Token);
             _result = $"Downloading {release.Title}";
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or KeyNotFoundException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)

@@ -1,4 +1,5 @@
 @using System.Globalization
+@using YomiGui.Services.Torrents
 @implements IDisposable
 @inject SettingsStore Settings
 
@@ -13,10 +14,18 @@
 
     private TorrentSettings Current => Settings.Current.Torrent;
 
+    private string? _invalid;
+
     private void SavePort(ChangeEventArgs e)
     {
-        if (!int.TryParse(e.Value?.ToString(), out int port) || port is < 1024 or > 65535) return;
+        if (!int.TryParse(e.Value?.ToString(), out int port) || port is < 1024 or > 65535)
+        {
+            _invalid = "Port must be between 1024 and 65535.";
+            return;
+        }
+
         Settings.UpdateTorrent(t => t with { Port = port });
+        _invalid = null;
     }
 
     private void SaveDht(ChangeEventArgs e) =>
@@ -24,25 +33,44 @@
 
     private void SaveLimit(ChangeEventArgs e, bool download)
     {
-        if (!int.TryParse(e.Value?.ToString(), out int limit) || limit < 0) return;
+        if (!int.TryParse(e.Value?.ToString(), out int limit) || limit is < 0 or > EngineSettingsFactory.MaxRateKbps)
+        {
+            _invalid = "Limits must be between 0 and 2000000 KB/s.";
+            return;
+        }
+
         Settings.UpdateTorrent(t => download ? t with { DownloadLimitKbps = limit } : t with { UploadLimitKbps = limit });
+        _invalid = null;
     }
 
     private void SaveRatio(ChangeEventArgs e)
     {
-        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio) || ratio < 0) return;
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio) || ratio < 0)
+        {
+            _invalid = "Ratio must be 0 or more.";
+            return;
+        }
+
         Settings.UpdateTorrent(t => t with { SeedRatio = ratio });
+        _invalid = null;
     }
 
     private void SaveHours(ChangeEventArgs e)
     {
-        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double hours) || hours < 0) return;
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double hours) || hours < 0)
+        {
+            _invalid = "Hours must be 0 or more.";
+            return;
+        }
+
         Settings.UpdateTorrent(t => t with { SeedHours = hours });
+        _invalid = null;
     }
 }
 
 @if (IsPhone)
 {
+    <StatusNote Kind="warn" Message="@_invalid" OnClose="() => _invalid = null" />
     <label class="m-field">
         Listening port
         <input class="pill-input" type="number" min="1024" max="65535" value="@Current.Port" @onchange="SavePort" />
@@ -53,11 +81,11 @@
     </label>
     <label class="m-field">
         Download limit (KB/s, 0 = unlimited)
-        <input class="pill-input" type="number" min="0" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
+        <input class="pill-input" type="number" min="0" max="2000000" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
     </label>
     <label class="m-field">
         Upload limit (KB/s, 0 = unlimited)
-        <input class="pill-input" type="number" min="0" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
+        <input class="pill-input" type="number" min="0" max="2000000" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
     </label>
     <label class="m-field">
         Stop seeding at ratio
@@ -72,6 +100,7 @@ else
 {
     <section class="glass-card">
         <h2 class="section-title">Torrents</h2>
+        <StatusNote Kind="warn" Message="@_invalid" OnClose="() => _invalid = null" />
         <label>
             <span class="field-label">Listening port</span>
             <input class="pill-input" type="number" min="1024" max="65535" value="@Current.Port" @onchange="SavePort" />
@@ -81,11 +110,11 @@ else
         </label>
         <label>
             <span class="field-label">Download limit (KB/s, 0 = unlimited)</span>
-            <input class="pill-input" type="number" min="0" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
+            <input class="pill-input" type="number" min="0" max="2000000" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
         </label>
         <label>
             <span class="field-label">Upload limit (KB/s, 0 = unlimited)</span>
-            <input class="pill-input" type="number" min="0" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
+            <input class="pill-input" type="number" min="0" max="2000000" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
         </label>
         <label>
             <span class="field-label">Stop seeding at ratio</span>

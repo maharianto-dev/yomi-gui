@@ -3,9 +3,6 @@ namespace YomiGui.Models;
 /// <summary>The lifecycle state of a torrent job.</summary>
 public enum TorrentState
 {
-    /// <summary>Waiting to start downloading.</summary>
-    Queued,
-
     /// <summary>Currently downloading.</summary>
     Downloading,
 

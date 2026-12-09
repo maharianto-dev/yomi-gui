@@ -6,21 +6,9 @@ namespace YomiGui.Components.Shared;
 /// <summary>Human-friendly labels for torrent values.</summary>
 internal static class TorrentText
 {
-    /// <summary>Formats a transfer rate as a short binary-unit string such as "1.5 MB/s".</summary>
+    /// <summary>Formats a transfer rate as a short binary-unit string such as "1.5 MiB/s".</summary>
     /// <param name="bytesPerSecond">Rate in bytes per second.</param>
-    public static string Speed(long bytesPerSecond)
-    {
-        double size = bytesPerSecond;
-        string[] units = ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"];
-        var unit = 0;
-        while (size >= 1024 && unit < units.Length - 1)
-        {
-            size /= 1024;
-            unit++;
-        }
-
-        return string.Format(CultureInfo.InvariantCulture, unit == 0 ? "{0:0} {1}" : "{0:0.0} {1}", size, units[unit]);
-    }
+    public static string Speed(long bytesPerSecond) => $"{FeedText.Size(bytesPerSecond)}/s";
 
     /// <summary>The pill style class for a torrent state.</summary>
     /// <param name="state">The torrent lifecycle state.</param>
@@ -31,7 +19,6 @@ internal static class TorrentText
         TorrentState.Paused => "warning",
         TorrentState.Downloading => "accent",
         TorrentState.Seeding => "accent",
-        TorrentState.Queued => "",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown torrent state."),
     };
 
