@@ -10,6 +10,7 @@ using YomiGui.Services.Notifications;
 using YomiGui.Services.Provider;
 using YomiGui.Services.SignIn;
 using YomiGui.Services.Streaming;
+using YomiGui.Services.Torrents;
 using YomiGui.Services.Watchlist;
 
 var options = LaunchOptions.Parse(args);
@@ -66,6 +67,9 @@ builder.Services.AddSingleton<NotificationCenter>();
 builder.Services.AddSingleton<FeedStore>();
 builder.Services.AddSingleton<FeedChecker>();
 builder.Services.AddHostedService<FeedPollingService>();
+builder.Services.AddSingleton<TorrentStore>();
+builder.Services.AddSingleton<TorrentManager>();
+builder.Services.AddHostedService(services => services.GetRequiredService<TorrentManager>());
 builder.Services.AddSingleton<ProviderClient>();
 builder.Services.AddSingleton<StreamResolver>();
 builder.Services.AddSingleton<StreamRelay>();
@@ -93,6 +97,18 @@ builder.Services.AddHttpClient<IFeedSource, NyaaFeedSource>(client =>
 {
     PooledConnectionLifetime = TimeSpan.FromMinutes(5),
 });
+
+builder.Services.AddHttpClient(nameof(MonoTorrentEngine), client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("yomi-gui/1.0");
+});
+
+builder.Services.AddSingleton<ITorrentEngine>(services => new MonoTorrentEngine(
+    services.GetRequiredService<SettingsStore>(),
+    services.GetRequiredService<AppPaths>(),
+    services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(MonoTorrentEngine)),
+    services.GetRequiredService<ILogger<MonoTorrentEngine>>()));
 
 builder.Services.AddHttpClient(ProviderOptions.HttpClientName, client =>
     {

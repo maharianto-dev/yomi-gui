@@ -95,6 +95,7 @@
                         Download folder
                         <input class="pill-input" value="@Current.DownloadFolder" placeholder="@Settings.DownloadFolder" autocapitalize="off" @onchange="e => Save(s => s with { DownloadFolder = Text(e) })" />
                     </label>
+                    <TorrentSettingsPanel IsPhone="true" />
                     <label class="m-line">
                         Skip openings with ani-skip@(HasTool("ani-skip") ? "" : " (not installed)")
                         <input type="checkbox" checked="@Current.SkipIntro" disabled="@(!HasTool("ani-skip") && !Current.SkipIntro)" @onchange="e => Save(s => s with { SkipIntro = e.Value is true })" />
@@ -223,6 +224,8 @@ else
                 <input class="pill-input" value="@Current.DownloadFolder" placeholder="@Settings.DownloadFolder" @onchange="e => Save(s => s with { DownloadFolder = Text(e) })" />
             </label>
         </section>
+
+        <TorrentSettingsPanel />
 
         <SignInSettings />
 

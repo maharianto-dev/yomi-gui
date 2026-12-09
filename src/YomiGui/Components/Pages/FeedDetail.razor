@@ -3,6 +3,7 @@
 @inject FeedStore Feeds
 @inject FeedChecker Checker
 @inject NavigationManager Navigation
+@inject YomiGui.Services.Torrents.TorrentManager Torrents
 
 <PageTitle>Feed</PageTitle>
 
@@ -83,7 +84,18 @@ else
                 }
                 else
                 {
-                    <ReleaseList Releases="_releases" Highlight="Release" />
+                    <ReleaseList Releases="_releases" Highlight="Release">
+                        <Actions Context="release">
+                            @if (Torrents.Jobs.Any(job => job.ReleaseGuid == release.Guid))
+                            {
+                                <button type="button" class="action-btn outline" disabled>Added</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="action-btn" @onclick="() => DownloadAsync(release)">Download</button>
+                            }
+                        </Actions>
+                    </ReleaseList>
                 }
             </section>
         </div>
@@ -112,6 +124,7 @@ else
     protected override void OnInitialized()
     {
         Feeds.Changed += OnStateChanged;
+        Torrents.Changed += OnStateChanged;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -140,11 +153,26 @@ else
     public void Dispose()
     {
         Feeds.Changed -= OnStateChanged;
+        Torrents.Changed -= OnStateChanged;
         _cts?.Cancel();
         _cts?.Dispose();
     }
 
     private async Task CheckNow() => await RunCheckAsync();
+
+    private async Task DownloadAsync(Release release)
+    {
+        _error = null;
+        try
+        {
+            await Torrents.AddDownloadAsync(release, Id, CancellationToken.None);
+            _result = $"Downloading {release.Title}";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or HttpRequestException or KeyNotFoundException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
+        {
+            _error = ex.Message;
+        }
+    }
 
     private async Task RunCheckAsync()
     {

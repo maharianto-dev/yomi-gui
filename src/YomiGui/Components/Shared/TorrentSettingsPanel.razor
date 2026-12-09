@@ -1,0 +1,99 @@
+@using System.Globalization
+@implements IDisposable
+@inject SettingsStore Settings
+
+@code {
+    [Parameter] public bool IsPhone { get; set; }
+
+    protected override void OnInitialized() => Settings.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Settings.Changed -= OnChanged;
+
+    private TorrentSettings Current => Settings.Current.Torrent;
+
+    private void SavePort(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out int port) || port is < 1024 or > 65535) return;
+        Settings.UpdateTorrent(t => t with { Port = port });
+    }
+
+    private void SaveDht(ChangeEventArgs e) =>
+        Settings.UpdateTorrent(t => t with { Dht = e.Value is true });
+
+    private void SaveLimit(ChangeEventArgs e, bool download)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out int limit) || limit < 0) return;
+        Settings.UpdateTorrent(t => download ? t with { DownloadLimitKbps = limit } : t with { UploadLimitKbps = limit });
+    }
+
+    private void SaveRatio(ChangeEventArgs e)
+    {
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio) || ratio < 0) return;
+        Settings.UpdateTorrent(t => t with { SeedRatio = ratio });
+    }
+
+    private void SaveHours(ChangeEventArgs e)
+    {
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double hours) || hours < 0) return;
+        Settings.UpdateTorrent(t => t with { SeedHours = hours });
+    }
+}
+
+@if (IsPhone)
+{
+    <label class="m-field">
+        Listening port
+        <input class="pill-input" type="number" min="1024" max="65535" value="@Current.Port" @onchange="SavePort" />
+    </label>
+    <label class="m-line">
+        Use DHT
+        <input type="checkbox" checked="@Current.Dht" @onchange="SaveDht" />
+    </label>
+    <label class="m-field">
+        Download limit (KB/s, 0 = unlimited)
+        <input class="pill-input" type="number" min="0" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
+    </label>
+    <label class="m-field">
+        Upload limit (KB/s, 0 = unlimited)
+        <input class="pill-input" type="number" min="0" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
+    </label>
+    <label class="m-field">
+        Stop seeding at ratio
+        <input class="pill-input" type="number" step="0.1" min="0" value="@Current.SeedRatio.ToString(CultureInfo.InvariantCulture)" @onchange="SaveRatio" />
+    </label>
+    <label class="m-field">
+        Stop seeding after hours
+        <input class="pill-input" type="number" min="0" value="@Current.SeedHours.ToString(CultureInfo.InvariantCulture)" @onchange="SaveHours" />
+    </label>
+}
+else
+{
+    <section class="glass-card">
+        <h2 class="section-title">Torrents</h2>
+        <label>
+            <span class="field-label">Listening port</span>
+            <input class="pill-input" type="number" min="1024" max="65535" value="@Current.Port" @onchange="SavePort" />
+        </label>
+        <label class="check">
+            <input type="checkbox" checked="@Current.Dht" @onchange="SaveDht" /> Use DHT
+        </label>
+        <label>
+            <span class="field-label">Download limit (KB/s, 0 = unlimited)</span>
+            <input class="pill-input" type="number" min="0" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
+        </label>
+        <label>
+            <span class="field-label">Upload limit (KB/s, 0 = unlimited)</span>
+            <input class="pill-input" type="number" min="0" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
+        </label>
+        <label>
+            <span class="field-label">Stop seeding at ratio</span>
+            <input class="pill-input" type="number" step="0.1" min="0" value="@Current.SeedRatio.ToString(CultureInfo.InvariantCulture)" @onchange="SaveRatio" />
+        </label>
+        <label>
+            <span class="field-label">Stop seeding after hours</span>
+            <input class="pill-input" type="number" min="0" value="@Current.SeedHours.ToString(CultureInfo.InvariantCulture)" @onchange="SaveHours" />
+        </label>
+    </section>
+}
