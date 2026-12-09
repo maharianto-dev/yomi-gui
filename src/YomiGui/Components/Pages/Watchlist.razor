@@ -47,6 +47,8 @@ else
 
     private int? _pauseFor;
 
+    private string? _error;
+
     protected override async Task OnInitializedAsync()
     {
         Store.Changed += OnStateChanged;
@@ -64,14 +66,23 @@ else
             return;
         }
 
-        var found = await AniList.ByIdsAsync(ids);
-        foreach (var (id, anime) in found)
+        try
         {
-            _anime[id] = anime;
+            var found = await AniList.ByIdsAsync(ids);
+            foreach (var (id, anime) in found)
+            {
+                _anime[id] = anime;
+            }
+            _error = null;
+        }
+        catch (YomiException ex)
+        {
+            _requested.ExceptWith(ids);
+            _error = ex.Message;
         }
     }
 
-    // async void is allowed for event handlers; it lets failures surface instead of being dropped.
+    // async void is allowed for event handlers; AniList errors are shown via _error, other exceptions still surface.
     private async void OnStateChanged()
     {
         await InvokeAsync(async () =>
@@ -82,6 +93,8 @@ else
     }
 
     public void Dispose() => Store.Changed -= OnStateChanged;
+
+    private async Task RetryAsync() => await LoadAnimeAsync();
 
     private RenderFragment Body => @<text>
         @{
@@ -95,6 +108,8 @@ else
                 <button type="button" role="tab" aria-selected="@active" class="toggle-btn @(active ? "active" : "")" @onclick="() => _tab = status">@status (@all.Count(entry => entry.Status == status))</button>
             }
         </div>
+
+        <StatusNote Kind="error" Message="@_error" OnClose="() => _error = null"><button type="button" class="text-btn" @onclick="RetryAsync">Retry</button></StatusNote>
 
         @if (_pauseFor is int pauseId)
         {
