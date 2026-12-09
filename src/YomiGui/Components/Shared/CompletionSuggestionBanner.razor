@@ -6,8 +6,8 @@
 @if (CompletionSuggestion.ShouldSuggest(Anime, Watchlist.Get(Anime.Id), Watched))
 {
     <p class="suggest" role="status" data-testid="complete-suggestion">You've watched the last episode.
-        <button type="button" class="text-btn" @onclick="MarkCompleted">Mark as Completed</button>
-        <button type="button" class="text-btn" @onclick="DismissSuggestion">Dismiss</button>
+        <button type="button" class="action-btn outline" @onclick="MarkCompleted">Mark as Completed</button>
+        <button type="button" class="action-btn quiet" @onclick="DismissSuggestion">Dismiss</button>
     </p>
 }
 

@@ -43,7 +43,7 @@ else
                     <div role="alertdialog" aria-label="Delete feed">
                         Delete this feed?
                         <button type="button" class="action-btn danger" @onclick="ConfirmDelete">Delete feed</button>
-                        <button type="button" class="text-btn" @onclick="() => _confirmDelete = false">Keep</button>
+                        <button type="button" class="action-btn quiet" @onclick="() => _confirmDelete = false">Keep</button>
                     </div>
                 }
                 else
@@ -68,7 +68,7 @@ else
                     <FeedForm Draft="_draft" />
                     <div class="row">
                         <button type="button" class="action-btn" disabled="@(_draft.CleanQuery is null)" @onclick="SaveChanges">Save changes</button>
-                        <button type="button" class="text-btn" @onclick="() => { _editOpen = false; _draft = null; }">Cancel</button>
+                        <button type="button" class="action-btn quiet" @onclick="() => { _editOpen = false; _draft = null; }">Cancel</button>
                     </div>
                 </section>
             }

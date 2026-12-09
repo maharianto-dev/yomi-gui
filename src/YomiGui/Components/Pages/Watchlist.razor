@@ -109,7 +109,7 @@ else
             }
         </div>
 
-        <StatusNote Kind="error" Message="@_error" OnClose="() => _error = null"><button type="button" class="text-btn" @onclick="RetryAsync">Retry</button></StatusNote>
+        <StatusNote Kind="error" Message="@_error" OnClose="() => _error = null"><button type="button" class="action-btn quiet" @onclick="RetryAsync">Retry</button></StatusNote>
 
         @if (_pauseFor is int pauseId)
         {

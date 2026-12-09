@@ -1,0 +1,3 @@
+.glass-card > label { display: block; margin-bottom: 1rem; }
+.glass-card > label:last-child { margin-bottom: 0; }
+.glass-card > label.switch-row { display: flex; }

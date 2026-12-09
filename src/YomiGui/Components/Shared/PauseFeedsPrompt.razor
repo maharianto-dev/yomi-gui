@@ -5,8 +5,8 @@
 {
     <div class="feed-prompt" role="alertdialog" aria-label="Pause feeds">
         <span>Pause the RSS feed@(FeedNoun(ActiveFeeds)) for this anime?</span>
-        <button type="button" class="text-btn" @onclick="PauseFeeds">Pause feeds</button>
-        <button type="button" class="text-btn" @onclick="CloseAsync">Keep active</button>
+        <button type="button" class="action-btn outline" @onclick="PauseFeeds">Pause feeds</button>
+        <button type="button" class="action-btn quiet" @onclick="CloseAsync">Keep active</button>
     </div>
 }
 

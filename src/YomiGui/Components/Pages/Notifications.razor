@@ -49,8 +49,8 @@ else
 
     private RenderFragment Body => @<text>
         <div class="notif-actions">
-            <button type="button" class="toggle-btn" disabled="@(Center.UnreadCount == 0)" @onclick="Center.MarkAllRead">Mark all read</button>
-            <button type="button" class="toggle-btn" disabled="@(Center.All.Count == 0)" @onclick="Center.Clear">Clear</button>
+            <button type="button" class="action-btn quiet" disabled="@(Center.UnreadCount == 0)" @onclick="Center.MarkAllRead">Mark all read</button>
+            <button type="button" class="action-btn danger" disabled="@(Center.All.Count == 0)" @onclick="Center.Clear">Clear</button>
         </div>
 
         @if (Center.All.Count == 0)
@@ -73,7 +73,7 @@ else
                         </button>
                         @if (n.ReadAt is null)
                         {
-                            <button type="button" class="toggle-btn" @onclick="() => Center.MarkRead(n.Id)">Mark read</button>
+                            <button type="button" class="action-btn quiet" @onclick="() => Center.MarkRead(n.Id)">Mark read</button>
                         }
                     </li>
                 }

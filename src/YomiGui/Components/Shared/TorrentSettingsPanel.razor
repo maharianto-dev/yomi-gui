@@ -51,6 +51,12 @@
             return;
         }
 
+        if (Math.Round(ratio, 2) != ratio)
+        {
+            _invalid = "Ratio allows at most 2 decimals.";
+            return;
+        }
+
         Settings.UpdateTorrent(t => t with { SeedRatio = ratio });
         _invalid = null;
     }
@@ -73,27 +79,27 @@
     <StatusNote Kind="warn" Message="@_invalid" OnClose="() => _invalid = null" />
     <label class="m-field">
         Listening port
-        <input class="pill-input" type="number" min="1024" max="65535" value="@Current.Port" @onchange="SavePort" />
+        <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.Port" @onchange="SavePort" />
     </label>
     <label class="m-line">
         Use DHT
-        <input type="checkbox" checked="@Current.Dht" @onchange="SaveDht" />
+        <span class="switch"><input type="checkbox" role="switch" checked="@Current.Dht" @onchange="SaveDht" /><span class="switch-track"></span></span>
     </label>
     <label class="m-field">
         Download limit (KB/s, 0 = unlimited)
-        <input class="pill-input" type="number" min="0" max="2000000" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
+        <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
     </label>
     <label class="m-field">
         Upload limit (KB/s, 0 = unlimited)
-        <input class="pill-input" type="number" min="0" max="2000000" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
+        <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
     </label>
     <label class="m-field">
         Stop seeding at ratio
-        <input class="pill-input" type="number" step="0.1" min="0" value="@Current.SeedRatio.ToString(CultureInfo.InvariantCulture)" @onchange="SaveRatio" />
+        <input class="pill-input" type="text" inputmode="decimal" oninput="this.value=this.value.replace(/[^0-9.]/g,'').replace(/^(\d*\.?\d{0,2}).*$/,'$1')" value="@Current.SeedRatio.ToString(CultureInfo.InvariantCulture)" @onchange="SaveRatio" />
     </label>
     <label class="m-field">
         Stop seeding after hours
-        <input class="pill-input" type="number" min="0" value="@Current.SeedHours.ToString(CultureInfo.InvariantCulture)" @onchange="SaveHours" />
+        <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.SeedHours.ToString(CultureInfo.InvariantCulture)" @onchange="SaveHours" />
     </label>
 }
 else
@@ -103,26 +109,27 @@ else
         <StatusNote Kind="warn" Message="@_invalid" OnClose="() => _invalid = null" />
         <label>
             <span class="field-label">Listening port</span>
-            <input class="pill-input" type="number" min="1024" max="65535" value="@Current.Port" @onchange="SavePort" />
+            <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.Port" @onchange="SavePort" />
         </label>
-        <label class="check">
-            <input type="checkbox" checked="@Current.Dht" @onchange="SaveDht" /> Use DHT
+        <label class="switch-row">
+            <span class="field-label">Use DHT</span>
+            <span class="switch"><input type="checkbox" role="switch" checked="@Current.Dht" @onchange="SaveDht" /><span class="switch-track"></span></span>
         </label>
         <label>
             <span class="field-label">Download limit (KB/s, 0 = unlimited)</span>
-            <input class="pill-input" type="number" min="0" max="2000000" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
+            <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.DownloadLimitKbps" @onchange="e => SaveLimit(e, true)" />
         </label>
         <label>
             <span class="field-label">Upload limit (KB/s, 0 = unlimited)</span>
-            <input class="pill-input" type="number" min="0" max="2000000" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
+            <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.UploadLimitKbps" @onchange="e => SaveLimit(e, false)" />
         </label>
         <label>
             <span class="field-label">Stop seeding at ratio</span>
-            <input class="pill-input" type="number" step="0.1" min="0" value="@Current.SeedRatio.ToString(CultureInfo.InvariantCulture)" @onchange="SaveRatio" />
+            <input class="pill-input" type="text" inputmode="decimal" oninput="this.value=this.value.replace(/[^0-9.]/g,'').replace(/^(\d*\.?\d{0,2}).*$/,'$1')" value="@Current.SeedRatio.ToString(CultureInfo.InvariantCulture)" @onchange="SaveRatio" />
         </label>
         <label>
             <span class="field-label">Stop seeding after hours</span>
-            <input class="pill-input" type="number" min="0" value="@Current.SeedHours.ToString(CultureInfo.InvariantCulture)" @onchange="SaveHours" />
+            <input class="pill-input" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'')" value="@Current.SeedHours.ToString(CultureInfo.InvariantCulture)" @onchange="SaveHours" />
         </label>
     </section>
 }

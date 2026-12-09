@@ -14,7 +14,7 @@
                 <button type="button" class="toggle-btn @(active ? "active" : "")" aria-pressed="@active" @onclick="() => Set(status)">@status</button>
             }
         </div>
-        <button type="button" class="text-btn" @onclick="Remove">Remove from watchlist</button>
+        <button type="button" class="action-btn danger" @onclick="Remove">Remove from watchlist</button>
         <CompletionSuggestionBanner Anime="Anime" OnMarkedCompleted="ShowPausePrompt" />
     }
     else
@@ -29,8 +29,8 @@
     {
         <div class="feed-prompt" role="alertdialog" aria-label="Delete feeds">
             <span>Also delete the RSS feed@(FeedNoun(Feeds.ForAnime(Anime.Id))) for this anime?</span>
-            <button type="button" class="text-btn" @onclick="DeleteFeeds">Delete feeds</button>
-            <button type="button" class="text-btn" @onclick="Dismiss">Keep feeds</button>
+            <button type="button" class="action-btn danger" @onclick="DeleteFeeds">Delete feeds</button>
+            <button type="button" class="action-btn quiet" @onclick="Dismiss">Keep feeds</button>
         </div>
     }
 </div>
