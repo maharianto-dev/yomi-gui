@@ -1,0 +1,158 @@
+@using System.Globalization
+@using YomiGui.Services.Torrents
+@implements IDisposable
+@inject TorrentManager Manager
+
+@if (Manager.Jobs.Count > 0)
+{
+    @if (IsPhone)
+    {
+        <h2 class="m-section-title">Torrents</h2>
+        <StatusNote Kind="warn" Message="@_error" OnClose="() => _error = null" />
+        @foreach (var job in Manager.Jobs)
+        {
+            var status = Manager.Status(job.InfoHash);
+            var pct = (status?.Progress ?? job.Progress) * 100;
+            <article class="m-card padded" data-testid="torrent" @key="job.InfoHash">
+                <div class="m-toolbar">
+                    <span class="m-item-main">
+                        <span class="m-item-title">@job.Name</span>
+                        <span class="m-item-meta">@Meta(job, status)</span>
+                        @if (job.Error is { } error)
+                        {
+                            <span class="m-item-meta">@error</span>
+                        }
+                    </span>
+                    <span class="pill @TorrentText.Badge(job.State)">@job.State</span>
+                    @if (job.State is TorrentState.Downloading or TorrentState.Seeding)
+                    {
+                        <button type="button" class="m-btn small outline m-hit" @onclick="() => RunAsync(ct => Manager.PauseAsync(job.InfoHash, ct))">Pause</button>
+                    }
+                    else if (job.State == TorrentState.Paused)
+                    {
+                        <button type="button" class="m-btn small outline m-hit" @onclick="() => RunAsync(ct => Manager.ResumeAsync(job.InfoHash, ct))">Resume</button>
+                    }
+
+                    @if (_confirmRemove == job.InfoHash)
+                    {
+                        <button type="button" class="m-btn small danger m-hit" @onclick="() => RemoveAsync(job, deleteFiles: true)">Delete files</button>
+                        <button type="button" class="m-btn small outline m-hit" @onclick="() => RemoveAsync(job, deleteFiles: false)">Keep files</button>
+                        <button type="button" class="m-btn quiet m-hit" @onclick="() => _confirmRemove = null">Cancel</button>
+                    }
+                    else
+                    {
+                                                <button type="button" class="m-btn small danger m-hit" @onclick="() => _confirmRemove = job.InfoHash">Remove</button>
+                        @if (job.State is TorrentState.Error)
+                        {
+                            <button type="button" class="m-btn small outline m-hit" @onclick="() => RunAsync(ct => Manager.RetryAsync(job.InfoHash, ct))">Retry</button>
+                        }
+                    }
+                </div>
+                <div class="m-progress">
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: @pct.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                    </div>
+                    <span>@TorrentText.Percent(status?.Progress ?? job.Progress)</span>
+                </div>
+            </article>
+        }
+    }
+    else
+    {
+        <section class="glass-card">
+            <div class="section-head">
+                <h2 class="section-title">Torrents</h2>
+            </div>
+
+            <StatusNote Kind="warn" Message="@_error" OnClose="() => _error = null" />
+
+            <div class="list">
+                @foreach (var job in Manager.Jobs)
+                {
+                    var status = Manager.Status(job.InfoHash);
+                    var pct = (status?.Progress ?? job.Progress) * 100;
+                    <div class="list-row" data-testid="torrent" @key="job.InfoHash">
+                        <div class="list-main">
+                            <span class="list-title" title="@job.SavePath">@job.Name</span>
+                            <span class="list-meta">@Meta(job, status)</span>
+                            @if (job.Error is { } error)
+                            {
+                                <span class="list-meta">@error</span>
+                            }
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: @pct.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                            </div>
+                        </div>
+                        <span class="pill @TorrentText.Badge(job.State)">@job.State</span>
+                        @if (job.State is TorrentState.Downloading or TorrentState.Seeding)
+                        {
+                            <button class="action-btn outline" @onclick="() => RunAsync(ct => Manager.PauseAsync(job.InfoHash, ct))">Pause</button>
+                        }
+                        else if (job.State == TorrentState.Paused)
+                        {
+                            <button class="action-btn outline" @onclick="() => RunAsync(ct => Manager.ResumeAsync(job.InfoHash, ct))">Resume</button>
+                        }
+
+                        @if (_confirmRemove == job.InfoHash)
+                        {
+                            <button class="action-btn danger" @onclick="() => RemoveAsync(job, deleteFiles: true)">Delete files</button>
+                            <button class="action-btn outline" @onclick="() => RemoveAsync(job, deleteFiles: false)">Keep files</button>
+                            <button class="action-btn quiet" @onclick="() => _confirmRemove = null">Cancel</button>
+                        }
+                        else
+                        {
+                                                    <button class="action-btn danger" @onclick="() => _confirmRemove = job.InfoHash">Remove</button>
+                        @if (job.State is TorrentState.Error)
+                        {
+                            <button class="action-btn outline" @onclick="() => RunAsync(ct => Manager.RetryAsync(job.InfoHash, ct))">Retry</button>
+                        }
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}
+
+@code {
+    /// <summary>True when rendering the phone card layout instead of the desktop list.</summary>
+    [Parameter]
+    public bool IsPhone { get; set; }
+
+    private string? _confirmRemove;
+    private string? _error;
+    private readonly CancellationTokenSource _cts = new();
+
+    protected override void OnInitialized() => Manager.Changed += OnChanged;
+
+    private static string Meta(TorrentJob job, TorrentStatus? status) => status is null
+        ? $"ratio {job.Ratio:0.00}"
+        : $"↓ {TorrentText.Speed(status.DownloadRate)} · ↑ {TorrentText.Speed(status.UploadRate)} · {status.Peers} peers · ratio {job.Ratio:0.00}";
+
+    private async Task RunAsync(Func<CancellationToken, Task> command)
+    {
+        try
+        {
+            await command(_cts.Token);
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or MonoTorrent.TorrentException or FormatException or TaskCanceledException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private Task RemoveAsync(TorrentJob job, bool deleteFiles) => RunAsync(async ct =>
+    {
+        await Manager.RemoveAsync(job.InfoHash, deleteFiles, ct);
+        _confirmRemove = null;
+    });
+
+    public void Dispose()
+    {
+        Manager.Changed -= OnChanged;
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

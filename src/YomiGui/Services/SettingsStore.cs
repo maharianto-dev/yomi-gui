@@ -17,6 +17,11 @@ public sealed class SettingsStore
         _paths = paths;
         _logger = logger;
         _current = Load();
+
+        if (_current.Torrent.Port == 0)
+        {
+            Update(s => s with { Torrent = s.Torrent with { Port = Random.Shared.Next(49152, 65536) } });
+        }
     }
 
     public event Action? Changed;
@@ -50,6 +55,9 @@ public sealed class SettingsStore
 
     public void UpdateTheme(Func<ThemeSettings, ThemeSettings> change) =>
         Update(settings => settings with { Theme = change(settings.Theme) });
+
+    public void UpdateTorrent(Func<TorrentSettings, TorrentSettings> change) =>
+        Update(settings => settings with { Torrent = change(settings.Torrent) });
 
     private GuiSettings Load()
     {

@@ -10,4 +10,12 @@
     <ApplicationIcon>yomi.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="MonoTorrent" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="YomiGui.Tests" />
+  </ItemGroup>
+
 </Project>

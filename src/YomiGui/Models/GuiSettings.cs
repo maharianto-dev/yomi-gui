@@ -25,6 +25,8 @@ public sealed record GuiSettings
     public bool AutoNext { get; init; } = true;
     public string DownloadFolder { get; init; } = "";
 
+    public TorrentSettings Torrent { get; init; } = new();
+
     public ThemeSettings Theme { get; init; } = new();
 }
 

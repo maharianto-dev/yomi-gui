@@ -61,6 +61,7 @@
                 }
                 <button type="button" class="m-btn quiet" @onclick="Manager.ClearFinished" disabled="@(!_jobs.Any(job => !job.IsActive))">Clear finished</button>
             }
+            <TorrentList IsPhone="true" />
         </div>
     </div>
 }
@@ -125,6 +126,7 @@ else
                 </div>
             }
         </section>
+        <TorrentList />
     </div>
 </div>
 }
