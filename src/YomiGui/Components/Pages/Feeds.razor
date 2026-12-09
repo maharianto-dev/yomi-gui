@@ -23,9 +23,10 @@
             {
                 <section class="glass-card feed-entry" data-testid="feed-entry">
                     <div class="row">
-                        <a class="feed-title" href="feeds/@feed.Id">@feed.Title</a>
+                        <span class="feed-title">@feed.Title</span>
                         <div class="spacer"></div>
                         <span class="pill @(feed.Active ? "accent" : "")">@(feed.Active ? "Active" : "Paused")</span>
+                        <a class="action-btn outline" href="feeds/@feed.Id" aria-label="Open @feed.Title">Open</a>
                     </div>
                     <p class="feed-query">@feed.Query · @FeedText.Language(feed.Language)@GroupSuffix(feed)</p>
                     <p class="feed-checked">

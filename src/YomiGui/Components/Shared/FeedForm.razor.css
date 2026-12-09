@@ -5,7 +5,11 @@
 .feed-form {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.6rem;
+}
+
+.feed-check {
+    margin-top: 0.4rem;
 }
 
 .feed-hint {

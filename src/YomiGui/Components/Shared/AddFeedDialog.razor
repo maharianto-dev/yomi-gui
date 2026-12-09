@@ -2,36 +2,35 @@
 @inject FeedStore Feeds
 @inject WatchlistStore Watchlist
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
-@if (_open)
+@if (Existing is { } existing)
 {
-    <div class="feed-overlay" @onclick="Close">
-        <div class="glass-card feed-dialog" role="dialog" aria-modal="true" aria-labelledby="add-feed-title" @onclick:stopPropagation @onkeydown="OnKeyDown">
-            <h2 id="add-feed-title" class="section-title">Add RSS feed</h2>
-            <FeedForm Draft="_draft" />
-            @if (_formError is not null)
-            {
-                <p class="form-error" role="alert">@_formError</p>
-            }
-            <div class="row feed-footer">
-                <button type="button" class="action-btn quiet" @onclick="Close">Cancel</button>
-                <span class="spacer"></span>
-                <button type="button" class="action-btn" disabled="@(!CanCreate)" @onclick="Create">Create feed</button>
-            </div>
-        </div>
-    </div>
+    <a class="@(IsPhone ? "m-btn" : "action-btn outline")" href="feeds/@existing.Id">Open RSS feed</a>
 }
 else
 {
-    @if (Existing is { } existing)
-    {
-        <a class="@(IsPhone ? "m-btn" : "action-btn outline")" href="feeds/@existing.Id">Open RSS feed</a>
-    }
-    else
-    {
-        <button type="button" class="@(IsPhone ? "m-btn" : "action-btn outline")" @onclick="Open">Add RSS feed</button>
-    }
+    <button type="button" class="@(IsPhone ? "m-btn" : "action-btn outline")" @onclick="OpenAsync">Add RSS feed</button>
 }
+
+<dialog class="feed-dialog" aria-labelledby="add-feed-title" @ref="_dialog" @onclose="OnClosed">
+    <div class="glass-card feed-dialog-card">
+        <h2 id="add-feed-title" class="section-title">Add RSS feed</h2>
+        @if (_open)
+        {
+            <FeedForm Draft="_draft" />
+        }
+        @if (_formError is not null)
+        {
+            <p class="form-error" role="alert">@_formError</p>
+        }
+        <div class="row feed-footer">
+            <button type="button" class="action-btn quiet" @onclick="CloseAsync">Cancel</button>
+            <span class="spacer"></span>
+            <button type="button" class="action-btn" disabled="@(!CanCreate)" @onclick="Create">Create feed</button>
+        </div>
+    </div>
+</dialog>
 
 @code {
     /// <summary>The anime the feed is added for.</summary>
@@ -41,6 +40,7 @@ else
     [CascadingParameter(Name = "IsPhone")]
     public bool IsPhone { get; set; }
 
+    private ElementReference _dialog;
     private bool _open;
     private FeedDraft _draft = new();
     private string? _formError;
@@ -58,21 +58,18 @@ else
 
     public void Dispose() => Feeds.Changed -= OnStateChanged;
 
-    private void Open()
+    private async Task OpenAsync()
     {
         _draft = new FeedDraft { Query = Anime.RomajiTitle ?? Anime.Title };
+        _formError = null;
         _open = true;
+        StateHasChanged();
+        await JS.InvokeVoidAsync("yomi.openDialog", _dialog);
     }
 
-    private void Close() => _open = false;
+    private async Task CloseAsync() => await JS.InvokeVoidAsync("yomi.closeDialog", _dialog);
 
-    private void OnKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape")
-        {
-            Close();
-        }
-    }
+    private void OnClosed() => _open = false;
 
     private void Create()
     {

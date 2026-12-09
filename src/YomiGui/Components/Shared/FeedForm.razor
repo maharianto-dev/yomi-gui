@@ -25,8 +25,8 @@
             <button type="button" class="toggle-btn @(active ? "active" : "")" aria-pressed="@active" @onclick="() => PickResolution(resolution)">@resolution</button>
         }
     </div>
-    <label class="feed-check" for="feed-auto-download">
-        <input id="feed-auto-download" type="checkbox" @bind="Draft.AutoDownload" />
+    <label class="switch-row feed-check" for="feed-auto-download">
+        <span class="switch"><input id="feed-auto-download" type="checkbox" role="switch" @bind="Draft.AutoDownload" /><span class="switch-track"></span></span>
         Download new episodes automatically
     </label>
     <p class="feed-hint">Picks your group, then resolution, then the most seeded release.</p>
@@ -82,7 +82,7 @@
         StateHasChanged();
         try
         {
-            _preview = await Checker.PreviewAsync(Draft.ToUrl(), _cts.Token);
+            _preview = await Checker.PreviewAsync(Draft.ToUrl(), Draft.CleanRawUrl is null ? Draft.CleanQuery : null, _cts.Token);
             _checked = true;
         }
         catch (Exception ex) when (ex is HttpRequestException or FormatException or UriFormatException or TaskCanceledException)

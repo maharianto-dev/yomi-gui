@@ -18,6 +18,7 @@ else
 {
     <div class="tab-content">
         <div class="header">
+            <a class="back-link" href="feeds"><YomiIcon Name="back" /> All feeds</a>
             <h1>@feed.Title</h1>
             <div class="row">
                 <a href="anime/@feed.AniListId">Open anime</a>
@@ -66,7 +67,7 @@ else
             {
                 <section class="glass-card">
                     <FeedForm Draft="_draft" />
-                    <div class="row">
+                    <div class="row edit-footer">
                         <button type="button" class="action-btn" disabled="@(_draft.CleanQuery is null)" @onclick="SaveChanges">Save changes</button>
                         <button type="button" class="action-btn quiet" @onclick="() => { _editOpen = false; _draft = null; }">Cancel</button>
                     </div>
@@ -75,6 +76,7 @@ else
 
             <section class="glass-card">
                 <h2 class="section-title">Releases</h2>
+                <p class="feed-hint" data-testid="rss-limit-hint">Only the latest 75 releases are shown: nyaa.si RSS returns at most 75 per search.</p>
                 @if (_releases is null && _checking)
                 {
                     <p class="section-desc">Checking…</p>

@@ -19,10 +19,14 @@ public sealed class FeedChecker(
 
     /// <summary>Fetches releases for an arbitrary URL without touching any feed state.</summary>
     /// <param name="url">The feed URL to fetch.</param>
+    /// <param name="seasonQuery">The search query whose season the releases are filtered to, or null to keep all (raw URL feeds).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The releases returned by the source.</returns>
-    public async Task<IReadOnlyList<Release>> PreviewAsync(Uri url, CancellationToken ct)
-        => await source.FetchAsync(url, ct);
+    public async Task<IReadOnlyList<Release>> PreviewAsync(Uri url, string? seasonQuery, CancellationToken ct)
+    {
+        var releases = await source.FetchAsync(url, ct);
+        return seasonQuery is null ? releases : SeasonFilter.Apply(seasonQuery, releases);
+    }
 
     /// <summary>Returns the releases cached from the last check of a feed, or null if it has never been checked.</summary>
     /// <param name="feedId">The feed to look up.</param>
@@ -52,7 +56,8 @@ public sealed class FeedChecker(
     private async Task<FeedCheckResult> CheckCoreAsync(Guid feedId, CancellationToken ct)
     {
         var feed = feeds.Get(feedId) ?? throw new KeyNotFoundException($"Feed {feedId} was not found.");
-        var releases = await source.FetchAsync(NyaaUrlBuilder.For(feed), ct);
+        var fetched = await source.FetchAsync(NyaaUrlBuilder.For(feed), ct);
+        var releases = string.IsNullOrWhiteSpace(feed.RawUrl) ? SeasonFilter.Apply(feed.Query, fetched) : fetched;
         _latest[feedId] = releases;
 
         // A feed deleted while the fetch was awaited is not an error: there is nothing left to record.

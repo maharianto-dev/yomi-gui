@@ -1,18 +1,22 @@
-.feed-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.6);
-    z-index: 50;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
 .feed-dialog {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
     max-width: 640px;
     width: 92vw;
     max-height: 88vh;
+    overflow: visible;
+}
+
+.feed-dialog-card {
+    max-height: 88vh;
     overflow: auto;
+    box-sizing: border-box;
+}
+
+.feed-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.6);
 }
 
 .feed-dialog button[disabled] {

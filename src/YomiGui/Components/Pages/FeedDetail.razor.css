@@ -23,3 +23,20 @@
     align-items: center;
     gap: .5rem;
 }
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+    color: inherit;
+    opacity: 0.8;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    opacity: 1;
+}
+
+.edit-footer {
+    margin-top: 1rem;
+}
