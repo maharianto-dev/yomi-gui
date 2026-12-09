@@ -2,7 +2,9 @@
 @implements IDisposable
 @using YomiGui.Models
 @using YomiGui.Services.Watchlist
+@using YomiGui.Services
 @inject WatchlistStore Store
+@inject IAniListClient AniList
 
 <PageTitle>Watchlist · Yomi</PageTitle>
 
@@ -39,11 +41,60 @@ else
 
     private WatchStatus _tab = WatchStatus.Watching;
 
-    protected override void OnInitialized() => Store.Changed += OnStateChanged;
+    private readonly Dictionary<int, AnimeInfo> _anime = [];
 
-    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+    private readonly HashSet<int> _requested = [];
+
+    private int? _pauseFor;
+
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnStateChanged;
+        await LoadAnimeAsync();
+    }
+
+    private async Task LoadAnimeAsync()
+    {
+        var ids = Store.All
+            .Where(e => e.Status == WatchStatus.Watching && _requested.Add(e.AniListId))
+            .Select(e => e.AniListId)
+            .ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var found = await AniList.ByIdsAsync(ids);
+            foreach (var (id, anime) in found)
+            {
+                _anime[id] = anime;
+            }
+            _error = null;
+        }
+        catch (YomiException ex)
+        {
+            _requested.ExceptWith(ids);
+            _error = ex.Message;
+        }
+    }
+
+    // async void is allowed for event handlers; AniList errors are shown via _error, other exceptions still surface.
+    private async void OnStateChanged()
+    {
+        await InvokeAsync(async () =>
+        {
+            await LoadAnimeAsync();
+            StateHasChanged();
+        });
+    }
 
     public void Dispose() => Store.Changed -= OnStateChanged;
+
+    private async Task RetryAsync() => await LoadAnimeAsync();
 
     private RenderFragment Body => @<text>
         @{
@@ -58,6 +109,13 @@ else
             }
         </div>
 
+        <StatusNote Kind="error" Message="@_error" OnClose="() => _error = null"><button type="button" class="text-btn" @onclick="RetryAsync">Retry</button></StatusNote>
+
+        @if (_pauseFor is int pauseId)
+        {
+            <PauseFeedsPrompt AnimeId="pauseId" OnClose="() => _pauseFor = null" />
+        }
+
         @if (entries.Count == 0)
         {
             <p class="empty">Nothing here yet. Add anime from their detail page.</p>
@@ -67,11 +125,16 @@ else
             <ul class="watch-grid" role="tabpanel">
                 @foreach (var entry in entries)
                 {
+                    var id = entry.AniListId;
                     <li data-testid="watch-entry">
                         <a href="anime/@entry.AniListId">
                             <img src="@(entry.CoverUrl ?? "images/empty_cover.svg")" alt="" loading="lazy" />
                             <span>@entry.Title</span>
                         </a>
+                        @if (_tab == WatchStatus.Watching && _anime.TryGetValue(entry.AniListId, out var anime))
+                        {
+                            <CompletionSuggestionBanner Anime="anime" OnMarkedCompleted="() => _pauseFor = id" />
+                        }
                     </li>
                 }
             </ul>

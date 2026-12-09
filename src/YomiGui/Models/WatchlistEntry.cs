@@ -9,4 +9,7 @@ public sealed record WatchlistEntry
     public required WatchStatus Status { get; init; }
     public required DateTimeOffset AddedAt { get; init; }
     public required DateTimeOffset UpdatedAt { get; init; }
+
+    /// <summary>History episode at which the user dismissed the Mark-as-Completed suggestion; it reappears once a later episode is recorded.</summary>
+    public int? DismissedAtEpisode { get; init; }
 }
